@@ -9,7 +9,7 @@ dataset:
   val_images: "images/100k/val"
   train_labels: "labels/bdd100k_labels_images_train.json"
   val_labels: "labels/bdd100k_labels_images_val.json"
-  classes: ["car"]
+  classes: ["car", "truck", "bus", "person"]
   train_image_limit: 600
   val_image_limit: 150
   random_seed: 42

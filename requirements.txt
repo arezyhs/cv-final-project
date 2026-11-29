@@ -8,3 +8,4 @@ pycocotools>=2.0.8
 matplotlib>=3.9
 tqdm>=4.66
 PyYAML>=6.0
+kagglehub>=1.0
