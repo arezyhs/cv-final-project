@@ -9,13 +9,31 @@
     ],
     "feature_length": 3780,
     "sample_counts": {
-      "car": 2000,
+      "car": 1200,
       "traffic sign": 1135,
       "person": 613,
       "background": 3000
     },
-    "train_seconds": 40.5687412999996,
-    "C": 0.01
+    "train_seconds": 23.659068999999363,
+    "C": 0.001,
+    "C_selection": [
+      {
+        "C": 0.001,
+        "balanced_accuracy": 0.6581918403710468
+      },
+      {
+        "C": 0.01,
+        "balanced_accuracy": 0.6094932577629741
+      },
+      {
+        "C": 0.1,
+        "balanced_accuracy": 0.5859581945489059
+      },
+      {
+        "C": 1.0,
+        "balanced_accuracy": 0.5803840075570359
+      }
+    ]
   },
   "hog_lbp": {
     "variant": "hog_lbp",
@@ -27,12 +45,30 @@
     ],
     "feature_length": 3790,
     "sample_counts": {
-      "car": 2000,
+      "car": 1200,
       "traffic sign": 1135,
       "person": 613,
       "background": 3000
     },
-    "train_seconds": 30.77822279999964,
-    "C": 0.01
+    "train_seconds": 26.28509639999902,
+    "C": 0.001,
+    "C_selection": [
+      {
+        "C": 0.001,
+        "balanced_accuracy": 0.6733493606962502
+      },
+      {
+        "C": 0.01,
+        "balanced_accuracy": 0.6273297428458866
+      },
+      {
+        "C": 0.1,
+        "balanced_accuracy": 0.6124518955266645
+      },
+      {
+        "C": 1.0,
+        "balanced_accuracy": 0.6147524041044375
+      }
+    ]
   }
 }

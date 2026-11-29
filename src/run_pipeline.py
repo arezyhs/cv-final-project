@@ -26,36 +26,50 @@ def _run_stage(summary: dict[str, Any], number: str, title: str, action: Any) ->
     summary[f"stage_{number}"] = {"title": title, "result": action()}
 
 
-def run(config: Path, run_test: bool = False, download: bool = False) -> dict[str, Any]:
+def run(config: Path, run_test: bool = False, download: bool = False, from_stage: int = 2) -> dict[str, Any]:
     """Run stages 1–8; stage 1 and stage 8 are optional by command flag."""
     interim = Path("data/interim")
     reports = Path("reports")
     figures = reports / "figures"
     models = Path("models")
     outputs = Path("outputs")
-    summary: dict[str, Any] = {"config": str(config), "run_test": run_test}
+    if from_stage < 1 or from_stage > 8:
+        raise ValueError("from_stage must be between 1 and 8")
+    summary: dict[str, Any] = {"config": str(config), "run_test": run_test, "from_stage": from_stage}
 
     # 1. Optional download/preparation. Use only when the selected BDD100K subset is absent.
-    if download:
+    if download and from_stage <= 1:
         _run_stage(summary, "01", "Download and prepare BDD100K subset", lambda: download_dataset(config, interim))
     else:
         summary["stage_01"] = {"title": "Download and prepare BDD100K subset", "result": "Skipped; use --download for a new workspace."}
 
     # 2. Parse labels and deterministically make train/validation/test manifests.
-    _run_stage(summary, "02", "Create manifests and deterministic data split", lambda: run_make_manifest(config, interim))
+    if from_stage <= 2:
+        _run_stage(summary, "02", "Create manifests and deterministic data split", lambda: run_make_manifest(config, interim))
+    else:
+        summary["stage_02"] = {"title": "Create manifests and deterministic data split", "result": "Skipped by --from-stage."}
 
     # 3. Produce positive ground-truth crops and random background crops.
-    _run_stage(summary, "03", "Build balanced training crops", lambda: build_training_data(config, interim, figures))
+    if from_stage <= 3:
+        _run_stage(summary, "03", "Build balanced training crops", lambda: build_training_data(config, interim, figures))
+    else:
+        summary["stage_03"] = {"title": "Build balanced training crops", "result": "Skipped by --from-stage."}
 
     # 4. Analyze the prepared data and save EDA numbers plus charts.
-    _run_stage(summary, "04", "Run exploratory data analysis", lambda: run_eda(interim, reports, figures, config))
+    if from_stage <= 4:
+        _run_stage(summary, "04", "Run exploratory data analysis", lambda: run_eda(interim, reports, figures, config))
+    else:
+        summary["stage_04"] = {"title": "Run exploratory data analysis", "result": "Skipped by --from-stage."}
 
     # 5. Train baseline HOG and proposed HOG-LBP Linear SVM models.
-    _run_stage(summary, "05", "Train HOG and HOG-LBP Linear SVM models", lambda: train_all(config, interim / "training_samples.csv", models))
+    if from_stage <= 5:
+        _run_stage(summary, "05", "Train HOG and HOG-LBP Linear SVM models", lambda: train_all(config, interim / "training_samples.csv", models))
+    else:
+        summary["stage_05"] = {"title": "Train HOG and HOG-LBP Linear SVM models", "result": "Skipped by --from-stage."}
 
     # 6. Run validation inference once with a permissive candidate floor.
     validation = interim / "validation_annotations.json"
-    validation_predictions: dict[str, Path] = {}
+    validation_predictions: dict[str, Path] = {variant: outputs / f"validation_{variant}_candidates.json" for variant in ("hog", "hog_lbp")}
     def run_validation_prediction() -> dict[str, Any]:
         result: dict[str, Any] = {}
         for variant in ("hog", "hog_lbp"):
@@ -63,7 +77,10 @@ def run(config: Path, run_test: bool = False, download: bool = False) -> dict[st
             result[variant] = predict_manifest(config, models / f"linear_svm_{variant}.joblib", validation, prediction_path)
             validation_predictions[variant] = prediction_path
         return result
-    _run_stage(summary, "06", "Run validation inference for both models", run_validation_prediction)
+    if from_stage <= 6:
+        _run_stage(summary, "06", "Run validation inference for both models", run_validation_prediction)
+    else:
+        summary["stage_06"] = {"title": "Run validation inference for both models", "result": "Skipped by --from-stage."}
 
     # 7. Select thresholds from validation only, then calculate report artefacts.
     metric_paths: list[Path] = []
@@ -94,10 +111,13 @@ def run(config: Path, run_test: bool = False, download: bool = False) -> dict[st
             artifact_paths={variant: str(reports / f"validation_{variant}_metrics.json") for variant in validation_predictions},
         )
         return result
-    _run_stage(summary, "07", "Evaluate validation and create report artefacts", evaluate_validation)
+    if from_stage <= 7:
+        _run_stage(summary, "07", "Evaluate validation and create report artefacts", evaluate_validation)
+    else:
+        summary["stage_07"] = {"title": "Evaluate validation and create report artefacts", "result": "Skipped by --from-stage."}
 
     # 8. Final test is deliberately optional and should run only after validation decisions are fixed.
-    if run_test:
+    if run_test and from_stage <= 8:
         test = interim / "test_annotations.json"
         test_prediction = outputs / "test_hog_lbp.json"
         def run_final_test() -> dict[str, Any]:
@@ -131,5 +151,6 @@ if __name__ == "__main__":
     parser.add_argument("--config", type=Path, default=Path("configs/project_config.yaml"))
     parser.add_argument("--download", action="store_true", help="Run optional stage 01 to download/prepare the BDD100K subset.")
     parser.add_argument("--run-test", action="store_true", help="Run optional stage 08 after validation choices are final.")
+    parser.add_argument("--from-stage", type=int, default=2, help="Resume from this numbered stage (1-8).")
     args = parser.parse_args()
-    print(json.dumps(run(args.config, args.run_test, args.download), indent=2))
+    print(json.dumps(run(args.config, args.run_test, args.download, args.from_stage), indent=2))

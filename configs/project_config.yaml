@@ -40,7 +40,7 @@ training:
   proposal_negative_candidates_per_image: 24
   proposal_negative_source_images: 150
   negative_iou_max: 0.2
-  svm_c_candidates: [0.001, 0.01, 0.1, 1.0]
+  svm_c_candidates: [0.001, 0.01]
   svm_max_iter: 20000
 
 inference:
@@ -51,7 +51,7 @@ inference:
   min_proposal_height: 24
   # Candidate predictions are retained first; class-specific thresholds are
   # selected only from the validation partition.
-  candidate_confidence_threshold: -2.0
+  candidate_confidence_threshold: 0.0
   threshold_tuning_quantiles: 25
   nms_iou_threshold: 0.4
 

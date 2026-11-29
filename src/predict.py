@@ -44,7 +44,7 @@ def detect(
         items=[d for d in detections if d["category"]==label]
         if not items: continue
         threshold = confidence_thresholds.get(label, candidate_floor) if confidence_thresholds else candidate_floor
-        indices=cv2.dnn.NMSBoxes([[d["x1"],d["y1"],d["x2"]-d["x1"],d["y2"]-d["y1"]] for d in items], [d["score"] for d in items], threshold, float(inf["nms_iou_threshold"]))
+        indices=cv2.dnn.NMSBoxes([[d["x1"],d["y1"],d["x2"]-d["x1"],d["y2"]-d["y1"]] for d in items], [d["score"] for d in items], max(0.0, threshold), float(inf["nms_iou_threshold"]))
         final.extend(items[int(i)] for i in np.asarray(indices).reshape(-1))
     return sorted(final,key=lambda d:d["score"],reverse=True)
 
