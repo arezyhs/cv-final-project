@@ -11,6 +11,7 @@ from src.build_training_data import build_training_data
 from src.download_dataset import download_dataset
 from src.eda import run_eda
 from src.evaluate import evaluate
+from src.experiment_log import append_experiment_records
 from src.make_manifest import run_make_manifest
 from src.predict import predict_manifest
 from src.summarize_results import summarize
@@ -73,6 +74,13 @@ def run(config: Path, run_test: bool = False, download: bool = False) -> dict[st
             metric_paths.append(metric_path)
             result[f"{variant}_visualizations"] = visualize(validation, prediction_path, figures / f"detections_{variant}")
         result["comparison"] = summarize(metric_paths, reports, figures)
+        result["experiment_id"] = append_experiment_records(
+            reports,
+            load_config(config),
+            split="validation",
+            model_metrics={variant: result[variant] for variant in validation_predictions},
+            artifact_paths={variant: str(reports / f"validation_{variant}_metrics.json") for variant in validation_predictions},
+        )
         return result
     _run_stage(summary, "07", "Evaluate validation and create report artefacts", evaluate_validation)
 
@@ -84,7 +92,14 @@ def run(config: Path, run_test: bool = False, download: bool = False) -> dict[st
             prediction = predict_manifest(config, models / "linear_svm_hog_lbp.joblib", test, test_prediction)
             metrics = evaluate(config, test, test_prediction, reports / "test_hog_lbp_metrics.json", figures)
             visualizations = visualize(test, test_prediction, figures / "detections_test_hog_lbp")
-            return {"prediction": prediction, "metrics": metrics, "visualizations": visualizations}
+            experiment_id = append_experiment_records(
+                reports,
+                load_config(config),
+                split="test",
+                model_metrics={"hog_lbp": metrics},
+                artifact_paths={"hog_lbp": str(reports / "test_hog_lbp_metrics.json")},
+            )
+            return {"prediction": prediction, "metrics": metrics, "visualizations": visualizations, "experiment_id": experiment_id}
         _run_stage(summary, "08", "Run final test for selected HOG-LBP model", run_final_test)
     else:
         summary["stage_08"] = {"title": "Run final test for selected HOG-LBP model", "result": "Skipped; use --run-test after validation tuning is complete."}

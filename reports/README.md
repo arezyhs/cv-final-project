@@ -11,5 +11,8 @@ Folder ini memuat artefak hasil `python -m src.run_pipeline`. Nilai numerik pada
 | Precision-Recall curve per model | `figures/validation_*_metrics_pr_curve.png` |
 | Contoh ground truth vs prediction | `figures/detections_hog/` dan `figures/detections_hog_lbp/` |
 | Hasil akhir setelah parameter dikunci | `test_hog_lbp_metrics.json/.csv` dari mode `--run-test` |
+| Riwayat tiap validation/test run | `experiment_log.md` dan `experiment_history.jsonl` |
 
 Konvensi warna visualisasi: ground truth hijau, prediction oranye.
+
+Setiap Stage 7 dan Stage 8 menambahkan satu record otomatis untuk setiap model ke dua file riwayat tersebut. Kedua file tidak diabaikan oleh Git, sehingga perubahan eksperimen akan muncul pada `git status` dan dapat disertakan pada commit.
