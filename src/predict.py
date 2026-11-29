@@ -20,31 +20,45 @@ def selective_search(image: np.ndarray, cfg: dict[str, Any]) -> list[tuple[int,i
         if len(boxes)>=inf["max_proposals"]: break
     return boxes
 
-def detect(image: np.ndarray, bundle: dict[str, Any], cfg: dict[str, Any]) -> list[dict[str, Any]]:
+def detect(
+    image: np.ndarray,
+    bundle: dict[str, Any],
+    cfg: dict[str, Any],
+    confidence_thresholds: dict[str, float] | None = None,
+) -> list[dict[str, Any]]:
     proposals=selective_search(image,cfg); inf=cfg["inference"]; background=cfg["dataset"]["background_label"]
     if not proposals: return []
     feats=np.vstack([extract_feature(image[y1:y2,x1:x2],cfg["features"],bundle["variant"]) for x1,y1,x2,y2 in proposals])
     scores=bundle["model"].decision_function(feats); scores=np.asarray(scores)
     if scores.ndim==1: scores=np.column_stack((-scores,scores))
     classes=np.asarray(bundle["classes"]); winners=scores.argmax(axis=1); detections=[]
+    candidate_floor = float(inf["candidate_confidence_threshold"])
     for box,idx,row in zip(proposals,winners,scores):
         label,score=str(classes[idx]),float(row[idx])
-        if label != background and score >= float(inf["confidence_threshold"]):
+        threshold = confidence_thresholds.get(label, candidate_floor) if confidence_thresholds else candidate_floor
+        if label != background and score >= threshold:
             x1,y1,x2,y2=box; detections.append({"category":label,"score":score,"x1":x1,"y1":y1,"x2":x2,"y2":y2})
     final=[]
     for label in cfg["dataset"]["classes"]:
         items=[d for d in detections if d["category"]==label]
         if not items: continue
-        indices=cv2.dnn.NMSBoxes([[d["x1"],d["y1"],d["x2"]-d["x1"],d["y2"]-d["y1"]] for d in items], [d["score"] for d in items], float(inf["confidence_threshold"]), float(inf["nms_iou_threshold"]))
+        threshold = confidence_thresholds.get(label, candidate_floor) if confidence_thresholds else candidate_floor
+        indices=cv2.dnn.NMSBoxes([[d["x1"],d["y1"],d["x2"]-d["x1"],d["y2"]-d["y1"]] for d in items], [d["score"] for d in items], threshold, float(inf["nms_iou_threshold"]))
         final.extend(items[int(i)] for i in np.asarray(indices).reshape(-1))
     return sorted(final,key=lambda d:d["score"],reverse=True)
 
-def predict_manifest(config: Path, model: Path, annotations: Path, output: Path) -> dict[str,Any]:
+def predict_manifest(
+    config: Path,
+    model: Path,
+    annotations: Path,
+    output: Path,
+    confidence_thresholds: dict[str, float] | None = None,
+) -> dict[str,Any]:
     cfg=load_config(config); bundle=joblib.load(model); records=json.loads(annotations.read_text(encoding="utf-8")); output.parent.mkdir(parents=True,exist_ok=True); results=[]; total=0.0
     for rec in records:
         image=cv2.imread(rec["image_path"])
         if image is None: continue
-        started=time.perf_counter(); detections=detect(image,bundle,cfg); elapsed=time.perf_counter()-started; total+=elapsed
+        started=time.perf_counter(); detections=detect(image,bundle,cfg,confidence_thresholds); elapsed=time.perf_counter()-started; total+=elapsed
         results.append({"image_name":rec["image_name"],"detections":detections,"seconds":elapsed})
     output.write_text(json.dumps(results,indent=2),encoding="utf-8")
     return {"images":len(results),"seconds_per_image": total/max(len(results),1),"predictions":str(output)}

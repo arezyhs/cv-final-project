@@ -8,11 +8,11 @@ import numpy as np
 from src.build_training_data import compute_iou
 from src.make_manifest import load_config
 
-def evaluate(config: Path, annotations: Path, predictions: Path, output: Path, figures_dir: Path | None = None) -> dict[str, Any]:
-    cfg = load_config(config); threshold = float(cfg["evaluation"]["iou_threshold"])
-    records = json.loads(annotations.read_text(encoding="utf-8")); predicted = json.loads(predictions.read_text(encoding="utf-8"))
+def calculate_metrics(cfg: dict[str, Any], records: list[dict[str, Any]], predicted: list[dict[str, Any]], split: str = "validation") -> tuple[dict[str, Any], dict[str, tuple[np.ndarray, np.ndarray]], list[dict[str, Any]]]:
+    """Calculate metrics in memory so threshold selection never writes temporary reports."""
+    threshold = float(cfg["evaluation"]["iou_threshold"])
     pred_by_image = {row["image_name"]: row for row in predicted}
-    report: dict[str, Any] = {"split": annotations.stem.replace("_annotations", ""), "iou_threshold": threshold, "images": len(records), "classes": {}, "seconds_per_image": float(np.mean([r.get("seconds", 0) for r in predicted])) if predicted else 0.0}
+    report: dict[str, Any] = {"split": split, "iou_threshold": threshold, "images": len(records), "classes": {}, "seconds_per_image": float(np.mean([r.get("seconds", 0) for r in predicted])) if predicted else 0.0}
     curves: dict[str, tuple[np.ndarray, np.ndarray]] = {}; rows = []; ap_values = []
     for label in cfg["dataset"]["classes"]:
         gt = {r["image_name"]: [b for b in r["boxes"] if b["category"] == label] for r in records}; used = {name: set() for name in gt}; total = sum(len(v) for v in gt.values())
@@ -27,7 +27,15 @@ def evaluate(config: Path, annotations: Path, predictions: Path, output: Path, f
         ap = float(np.trapezoid(np.r_[1, precision], np.r_[0, recall])) if len(recall) else 0.0; p = float(precision[-1]) if len(precision) else 0.0; r = float(recall[-1]) if len(recall) else 0.0
         metrics = {"AP@0.5": ap, "precision": p, "recall": r, "f1": 2*p*r/max(p+r, 1e-12), "ground_truth": total, "TP": int(ctp[-1]) if len(ctp) else 0, "FP": int(cfp[-1]) if len(cfp) else 0, "FN": max(total - (int(ctp[-1]) if len(ctp) else 0), 0)}
         report["classes"][label] = metrics; rows.append({"class": label, **metrics}); curves[label] = (recall, precision); ap_values.append(ap)
-    report["mAP@0.5"] = float(np.mean(ap_values)) if ap_values else 0.0; output.parent.mkdir(parents=True, exist_ok=True); output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    report["mAP@0.5"] = float(np.mean(ap_values)) if ap_values else 0.0
+    return report, curves, rows
+
+
+def evaluate(config: Path, annotations: Path, predictions: Path, output: Path, figures_dir: Path | None = None) -> dict[str, Any]:
+    cfg = load_config(config)
+    records = json.loads(annotations.read_text(encoding="utf-8")); predicted = json.loads(predictions.read_text(encoding="utf-8"))
+    report, curves, rows = calculate_metrics(cfg, records, predicted, annotations.stem.replace("_annotations", ""))
+    output.parent.mkdir(parents=True, exist_ok=True); output.write_text(json.dumps(report, indent=2), encoding="utf-8")
     with output.with_suffix(".csv").open("w", newline="", encoding="utf-8") as file: writer = csv.DictWriter(file, fieldnames=rows[0].keys()); writer.writeheader(); writer.writerows(rows)
     if figures_dir:
         figures_dir.mkdir(parents=True, exist_ok=True); fig, ax = plt.subplots(figsize=(6, 5))

@@ -33,9 +33,12 @@ features:
   lbp_method: "uniform"
 
 training:
-  max_positive_per_class: 2000
+  # The scarce classes are completed with deterministic horizontal flips.
+  max_positive_per_class: 1200
   max_background_samples: 3000
-  random_negative_crops_per_image: 3
+  proposal_negative_crops_per_image: 24
+  proposal_negative_candidates_per_image: 24
+  proposal_negative_source_images: 150
   negative_iou_max: 0.2
   svm_c_candidates: [0.001, 0.01, 0.1, 1.0]
   svm_max_iter: 20000
@@ -46,7 +49,10 @@ inference:
   max_proposals: 400
   min_proposal_width: 24
   min_proposal_height: 24
-  confidence_threshold: 0.0
+  # Candidate predictions are retained first; class-specific thresholds are
+  # selected only from the validation partition.
+  candidate_confidence_threshold: -2.0
+  threshold_tuning_quantiles: 25
   nms_iou_threshold: 0.4
 
 evaluation:

@@ -12,9 +12,10 @@ from src.download_dataset import download_dataset
 from src.eda import run_eda
 from src.evaluate import evaluate
 from src.experiment_log import append_experiment_records
-from src.make_manifest import run_make_manifest
+from src.make_manifest import load_config, run_make_manifest
 from src.predict import predict_manifest
 from src.summarize_results import summarize
+from src.tune_inference import tune_and_write_predictions
 from src.train_svm import train_all
 from src.visualize_detections import visualize
 
@@ -52,27 +53,38 @@ def run(config: Path, run_test: bool = False, download: bool = False) -> dict[st
     # 5. Train baseline HOG and proposed HOG-LBP Linear SVM models.
     _run_stage(summary, "05", "Train HOG and HOG-LBP Linear SVM models", lambda: train_all(config, interim / "training_samples.csv", models))
 
-    # 6. Run validation inference and create prediction JSON for both variants.
+    # 6. Run validation inference once with a permissive candidate floor.
     validation = interim / "validation_annotations.json"
     validation_predictions: dict[str, Path] = {}
     def run_validation_prediction() -> dict[str, Any]:
         result: dict[str, Any] = {}
         for variant in ("hog", "hog_lbp"):
-            prediction_path = outputs / f"validation_{variant}.json"
+            prediction_path = outputs / f"validation_{variant}_candidates.json"
             result[variant] = predict_manifest(config, models / f"linear_svm_{variant}.joblib", validation, prediction_path)
             validation_predictions[variant] = prediction_path
         return result
     _run_stage(summary, "06", "Run validation inference for both models", run_validation_prediction)
 
-    # 7. Calculate metrics, PR curves, visualization, and the ablation comparison.
+    # 7. Select thresholds from validation only, then calculate report artefacts.
     metric_paths: list[Path] = []
     def evaluate_validation() -> dict[str, Any]:
         result: dict[str, Any] = {}
         for variant, prediction_path in validation_predictions.items():
+            final_prediction_path = outputs / f"validation_{variant}.json"
+            thresholds = tune_and_write_predictions(
+                config,
+                validation,
+                prediction_path,
+                final_prediction_path,
+                reports / "validation_thresholds.json",
+                variant,
+            )
             metric_path = reports / f"validation_{variant}_metrics.json"
-            result[variant] = evaluate(config, validation, prediction_path, metric_path, figures)
+            result[variant] = evaluate(config, validation, final_prediction_path, metric_path, figures)
+            result[variant]["confidence_thresholds"] = thresholds
+            metric_path.write_text(json.dumps(result[variant], indent=2), encoding="utf-8")
             metric_paths.append(metric_path)
-            result[f"{variant}_visualizations"] = visualize(validation, prediction_path, figures / f"detections_{variant}")
+            result[f"{variant}_visualizations"] = visualize(validation, final_prediction_path, figures / f"detections_{variant}")
         result["comparison"] = summarize(metric_paths, reports, figures)
         result["experiment_id"] = append_experiment_records(
             reports,
@@ -89,8 +101,12 @@ def run(config: Path, run_test: bool = False, download: bool = False) -> dict[st
         test = interim / "test_annotations.json"
         test_prediction = outputs / "test_hog_lbp.json"
         def run_final_test() -> dict[str, Any]:
-            prediction = predict_manifest(config, models / "linear_svm_hog_lbp.joblib", test, test_prediction)
+            threshold_data = json.loads((reports / "validation_thresholds.json").read_text(encoding="utf-8"))
+            thresholds = threshold_data["hog_lbp"]["thresholds"]
+            prediction = predict_manifest(config, models / "linear_svm_hog_lbp.joblib", test, test_prediction, thresholds)
             metrics = evaluate(config, test, test_prediction, reports / "test_hog_lbp_metrics.json", figures)
+            metrics["confidence_thresholds"] = thresholds
+            (reports / "test_hog_lbp_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
             visualizations = visualize(test, test_prediction, figures / "detections_test_hog_lbp")
             experiment_id = append_experiment_records(
                 reports,

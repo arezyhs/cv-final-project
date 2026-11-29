@@ -1,4 +1,4 @@
-"""Stage 2: Build class-balanced positive crops and Selective Search negative crops."""
+"""Stage 3: Build balanced positive crops and proposal-aligned background crops."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import csv
 import json
 import os
 import random
+import shutil
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -112,7 +113,7 @@ def sample_balanced_positives(
     max_per_class: int,
     allow_hflip_augment: bool = True,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Select up to the same configured cap for each positive class."""
+    """Select one deterministic, balanced positive set with optional flip augmentation."""
     by_class: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for rec in records:
         for box in rec["boxes"]:
@@ -140,14 +141,18 @@ def sample_balanced_positives(
         rng = random.Random(seed + idx + 1)
         rng.shuffle(pool)
 
-        for item in pool[:max_per_class]:
+        original_count = min(len(pool), max_per_class)
+        for item in pool[:original_count]:
             selected.append({**item, "hflip": False})
+        if allow_hflip_augment:
+            for item in pool[: max(0, max_per_class - original_count)]:
+                selected.append({**item, "hflip": True})
 
     return selected, max_per_class
 
 
 def _process_negative_image(task: tuple[dict[str, Any], dict[str, Any]]) -> list[dict[str, Any]]:
-    """Create random background crops with IoU below the configured maximum."""
+    """Create background crops from the same Selective Search distribution as inference."""
     rec, params = task
     img = cv2.imread(rec["image_path"])
     if img is None:
@@ -156,17 +161,23 @@ def _process_negative_image(task: tuple[dict[str, Any], dict[str, Any]]) -> list
     gt_boxes = [(b["x1"], b["y1"], b["x2"], b["y2"]) for b in rec["boxes"]]
     rng = random.Random(f"{params['seed']}:{rec['image_name']}")
     img_h, img_w = img.shape[:2]
-    chosen: list[tuple[tuple[int, int, int, int], float]] = []
-    attempts = 0
-    while len(chosen) < params["neg_per_image"] and attempts < params["neg_per_image"] * 50:
-        attempts += 1
-        w = rng.randint(params["min_prop_w"], max(params["min_prop_w"], img_w // 2))
-        h = rng.randint(params["min_prop_h"], max(params["min_prop_h"], img_h // 2))
-        x1, y1 = rng.randint(0, img_w - w), rng.randint(0, img_h - h)
-        box = (x1, y1, x1 + w, y1 + h)
+    scale = float(params["downscale"])
+    small = cv2.resize(img, (round(img_w * scale), round(img_h * scale)), interpolation=cv2.INTER_AREA)
+    proposals = extract_selective_search_proposals(
+        small,
+        mode=params["mode"],
+        max_proposals=params["candidate_count"],
+        min_width=max(1, round(params["min_prop_w"] * scale)),
+        min_height=max(1, round(params["min_prop_h"] * scale)),
+    )
+    candidates: list[tuple[tuple[int, int, int, int], float]] = []
+    for x1, y1, x2, y2 in proposals:
+        box = (round(x1 / scale), round(y1 / scale), min(img_w, round(x2 / scale)), min(img_h, round(y2 / scale)))
         max_iou = max((compute_iou(box, gt) for gt in gt_boxes), default=0.0)
         if max_iou < params["negative_iou_max"]:
-            chosen.append((box, max_iou))
+            candidates.append((box, max_iou))
+    rng.shuffle(candidates)
+    chosen = candidates[: params["neg_per_image"]]
 
     out_dir = Path(params["neg_dir"])
     rows: list[dict[str, Any]] = []
@@ -292,6 +303,8 @@ def build_training_data(
     crops_root = interim_dir / "crops"
     pos_root = crops_root / "positives"
     neg_root = crops_root / "negatives"
+    if crops_root.exists():
+        shutil.rmtree(crops_root)
     neg_root.mkdir(parents=True, exist_ok=True)
     for cls_name in classes:
         (pos_root / cls_name).mkdir(parents=True, exist_ok=True)
@@ -347,12 +360,15 @@ def build_training_data(
                 }
             )
 
-    # 2. Negative crops via Selective Search (parallelized across CPU cores)
+    # 2. Proposal-aligned negative crops via Selective Search (parallelized across CPU cores).
     neg_params = {
         "min_prop_w": int(inf["min_proposal_width"]),
         "min_prop_h": int(inf["min_proposal_height"]),
         "negative_iou_max": float(tr["negative_iou_max"]),
-        "neg_per_image": int(tr["random_negative_crops_per_image"]),
+        "neg_per_image": int(tr["proposal_negative_crops_per_image"]),
+        "candidate_count": int(tr["proposal_negative_candidates_per_image"]),
+        "downscale": float(inf["downscale"]),
+        "mode": str(inf["selective_search_mode"]),
         "resize_w": resize_w,
         "resize_h": resize_h,
         "neg_dir": neg_root.as_posix(),
@@ -361,8 +377,12 @@ def build_training_data(
     max_workers = workers or max(1, (os.cpu_count() or 2) - 2)
     neg_rows: list[dict[str, Any]] = []
 
+    negative_source_count = min(len(train_records), int(tr["proposal_negative_source_images"]))
+    negative_sources = list(train_records)
+    random.Random(seed).shuffle(negative_sources)
+    negative_sources = negative_sources[:negative_source_count]
     with ProcessPoolExecutor(max_workers=max_workers) as pool:
-        futures = [pool.submit(_process_negative_image, (rec, neg_params)) for rec in train_records]
+        futures = [pool.submit(_process_negative_image, (rec, neg_params)) for rec in negative_sources]
         for fut in tqdm(as_completed(futures), total=len(futures), desc="Selective Search negatives"):
             neg_rows.extend(fut.result())
 
@@ -410,8 +430,9 @@ def build_training_data(
         "positives_per_class": dict(sorted(pos_class_counts.items())),
         "hflip_augmented_per_class": dict(sorted(pos_hflip_counts.items())),
         "total_negatives": total_neg,
+        "proposal_negative_source_images": negative_source_count,
         "neg_to_pos_ratio": round(total_neg / total_pos, 2) if total_pos > 0 else 0.0,
-        "negative_sampling": "random crops",
+        "negative_sampling": "Selective Search proposals with IoU below the configured maximum",
         "negative_iou_max": neg_params["negative_iou_max"],
         "seed": seed,
         "elapsed_seconds": elapsed,

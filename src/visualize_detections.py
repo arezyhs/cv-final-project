@@ -5,7 +5,10 @@ from pathlib import Path
 import cv2
 
 def visualize(annotations: Path, predictions: Path, output_dir: Path, limit: int = 12) -> int:
-    records=json.loads(annotations.read_text(encoding="utf-8")); pred={r["image_name"]:r["detections"] for r in json.loads(predictions.read_text(encoding="utf-8"))}; output_dir.mkdir(parents=True,exist_ok=True); saved=0
+    records=json.loads(annotations.read_text(encoding="utf-8")); pred={r["image_name"]:r["detections"] for r in json.loads(predictions.read_text(encoding="utf-8"))}; output_dir.mkdir(parents=True,exist_ok=True)
+    for stale in output_dir.glob("*_detection.jpg"):
+        stale.unlink()
+    saved=0
     for rec in records:
         if saved >= limit: break
         image=cv2.imread(rec["image_path"])

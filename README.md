@@ -8,7 +8,9 @@ Eksperimen mencakup tiga kelas objek, yaitu `car`, `person`, dan `traffic sign`.
 
 Data training berasal dari maksimal 1.200 image official `train`. Sebanyak 600 image berlabel dari official `val` dibagi secara deterministik menjadi validation dan test, masing-masing 300 image, menggunakan seed 42. Official BDD100K `test` tidak digunakan karena ground truth tidak tersedia untuk publik.
 
-Seluruh crop diubah ke ukuran 64×128 px. HOG menggunakan 9 orientation, cell 8×8, dan block 2×2. Model usulan menambahkan histogram uniform LBP dengan radius 1 dan 8 points. Pada inference, Selective Search mode `fast` berjalan pada image 0,5×; maksimum 400 proposal dipetakan kembali ke ukuran asli dan disaring dengan class-wise NMS 0,4.
+Seluruh crop diubah ke ukuran 64×128 px. HOG menggunakan 9 orientation, cell 8×8, dan block 2×2. Model usulan menambahkan histogram uniform LBP dengan radius 1 dan 8 points. Positive crop diseimbangkan secara deterministik hingga 1.200 crop per class; kekurangan data pada class minoritas dipenuhi dengan horizontal flip. Background crop diambil dari proposal Selective Search ber-IoU kurang dari 0,2 agar distribusi training selaras dengan inference.
+
+Pada inference, Selective Search mode `fast` berjalan pada image 0,5×; maksimum 400 proposal dipetakan kembali ke ukuran asli dan disaring dengan class-wise NMS 0,4. Nilai `C` dipilih dengan stratified crop holdout. Confidence threshold dipilih per class hanya dari validation, kemudian digunakan tanpa perubahan pada final test.
 
 ## Struktur proyek
 

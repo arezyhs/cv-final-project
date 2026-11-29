@@ -5,8 +5,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 import cv2, joblib, numpy as np
+from sklearn.metrics import balanced_accuracy_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import StratifiedShuffleSplit
 from sklearn.svm import LinearSVC
 from src.features import extract_feature
 from src.make_manifest import load_config
@@ -21,18 +23,37 @@ def load_training_matrix(samples_csv: Path, cfg: dict[str, Any], variant: str) -
     if not vectors: raise ValueError(f"No readable crops in {samples_csv}")
     return np.vstack(vectors), np.asarray(labels)
 
-def train_variant(samples_csv: Path, cfg: dict[str, Any], variant: str, c_value: float) -> dict[str, Any]:
+def _make_model(cfg: dict[str, Any], c_value: float):
+    return make_pipeline(StandardScaler(), LinearSVC(C=c_value, class_weight="balanced", max_iter=int(cfg["training"]["svm_max_iter"])))
+
+
+def select_c_value(x: np.ndarray, y: np.ndarray, cfg: dict[str, Any]) -> tuple[float, list[dict[str, float]]]:
+    """Choose C on a deterministic, stratified crop holdout before final fitting."""
+    seed = int(cfg["project"]["random_seed"])
+    splitter = StratifiedShuffleSplit(n_splits=1, test_size=0.2, random_state=seed)
+    train_idx, holdout_idx = next(splitter.split(x, y))
+    trials: list[dict[str, float]] = []
+    for c_value in [float(v) for v in cfg["training"]["svm_c_candidates"]]:
+        model = _make_model(cfg, c_value)
+        model.fit(x[train_idx], y[train_idx])
+        score = balanced_accuracy_score(y[holdout_idx], model.predict(x[holdout_idx]))
+        trials.append({"C": c_value, "balanced_accuracy": float(score)})
+    best = max(trials, key=lambda item: (item["balanced_accuracy"], -item["C"]))
+    return float(best["C"]), trials
+
+
+def train_variant(samples_csv: Path, cfg: dict[str, Any], variant: str) -> dict[str, Any]:
     x, y = load_training_matrix(samples_csv, cfg, variant)
-    model = make_pipeline(StandardScaler(), LinearSVC(C=c_value, class_weight="balanced", max_iter=int(cfg["training"]["svm_max_iter"])))
+    c_value, c_trials = select_c_value(x, y, cfg)
+    model = _make_model(cfg, c_value)
     started = time.perf_counter(); model.fit(x, y); elapsed = time.perf_counter() - started
-    return {"variant": variant, "model": model, "classes": list(model.classes_), "feature_length": int(x.shape[1]), "sample_counts": dict(Counter(y)), "train_seconds": elapsed, "C": c_value}
+    return {"variant": variant, "model": model, "classes": list(model.classes_), "feature_length": int(x.shape[1]), "sample_counts": dict(Counter(y)), "train_seconds": elapsed, "C": c_value, "C_selection": c_trials}
 
 def train_all(config: Path, samples: Path, models_dir: Path) -> dict[str, Any]:
     cfg = load_config(config); models_dir.mkdir(parents=True, exist_ok=True)
-    c_value = float(cfg["training"]["svm_c_candidates"][1])
     report: dict[str, Any] = {}
     for variant in ("hog", "hog_lbp"):
-        bundle = train_variant(samples, cfg, variant, c_value)
+        bundle = train_variant(samples, cfg, variant)
         joblib.dump(bundle, models_dir / f"linear_svm_{variant}.joblib")
         report[variant] = {k: v for k, v in bundle.items() if k != "model"}
     (models_dir / "training_summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
