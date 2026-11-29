@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -41,7 +42,7 @@ def _analyze_split_images(records: list[dict[str, Any]], desc: str) -> dict[str,
     areas_by_cls: dict[str, list[float]] = defaultdict(list)
     ratios_by_cls: dict[str, list[float]] = defaultdict(list)
 
-    for rec in tqdm(records, desc=desc):
+    for rec in tqdm(records, desc=desc, unit="image", file=sys.stdout, dynamic_ncols=True):
         img = cv2.imread(rec["image_path"])
         if img is not None:
             h, w = img.shape[:2]
@@ -91,7 +92,7 @@ def _check_training_crops(
     with samples_csv.open("r", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
-    for row in tqdm(rows, desc="Verifying training crops"):
+    for row in tqdm(rows, desc="Verifying training crops", unit="crop", file=sys.stdout, dynamic_ncols=True):
         label = row["label"]
         label_counts[label] += 1
         crop_path = Path(row["crop_path"])

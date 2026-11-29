@@ -9,6 +9,7 @@ import os
 import random
 import shutil
 import time
+import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -321,7 +322,7 @@ def build_training_data(
     pos_class_counts: Counter[str] = Counter()
     pos_hflip_counts: Counter[str] = Counter()
 
-    for img_path, indexed_specs in tqdm(specs_by_img.items(), desc="Saving positive crops"):
+    for img_path, indexed_specs in tqdm(specs_by_img.items(), desc="Saving positive crops", unit="image", file=sys.stdout, dynamic_ncols=True):
         img = cv2.imread(img_path)
         if img is None:
             continue
@@ -383,7 +384,7 @@ def build_training_data(
     negative_sources = negative_sources[:negative_source_count]
     with ProcessPoolExecutor(max_workers=max_workers) as pool:
         futures = [pool.submit(_process_negative_image, (rec, neg_params)) for rec in negative_sources]
-        for fut in tqdm(as_completed(futures), total=len(futures), desc="Selective Search negatives"):
+        for fut in tqdm(as_completed(futures), total=len(futures), desc="Selective Search negatives", unit="image", file=sys.stdout, dynamic_ncols=True):
             neg_rows.extend(fut.result())
 
     neg_rows.sort(key=lambda r: r["sample_id"])

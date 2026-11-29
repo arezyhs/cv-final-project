@@ -22,7 +22,7 @@ from src.visualize_detections import visualize
 
 def _run_stage(summary: dict[str, Any], number: str, title: str, action: Any) -> None:
     """Run one numbered stage and retain its output in the final JSON summary."""
-    print(f"\n{'=' * 72}\nSTAGE {number} — {title}\n{'=' * 72}")
+    print(f"\n{'=' * 72}\nSTAGE {number} — {title}\n{'=' * 72}", flush=True)
     summary[f"stage_{number}"] = {"title": title, "result": action()}
 
 
@@ -122,7 +122,7 @@ def run(config: Path, run_test: bool = False, download: bool = False) -> dict[st
 
     reports.mkdir(exist_ok=True)
     (reports / "pipeline_run_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print("\nCompleted. Read reports/README.md for the generated artefacts.")
+    print("\nCompleted. Read reports/README.md for the generated artefacts.", flush=True)
     return summary
 
 

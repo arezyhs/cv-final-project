@@ -1,9 +1,10 @@
 """Selective Search inference for one saved HOG or HOG-LBP model."""
 from __future__ import annotations
-import argparse, json, time
+import argparse, json, sys, time
 from pathlib import Path
 from typing import Any
 import cv2, joblib, numpy as np
+from tqdm import tqdm
 from src.features import extract_feature
 from src.make_manifest import load_config
 
@@ -55,7 +56,7 @@ def predict_manifest(
     confidence_thresholds: dict[str, float] | None = None,
 ) -> dict[str,Any]:
     cfg=load_config(config); bundle=joblib.load(model); records=json.loads(annotations.read_text(encoding="utf-8")); output.parent.mkdir(parents=True,exist_ok=True); results=[]; total=0.0
-    for rec in records:
+    for rec in tqdm(records, desc=f"Inference {bundle['variant']}", unit="image", file=sys.stdout, dynamic_ncols=True):
         image=cv2.imread(rec["image_path"])
         if image is None: continue
         started=time.perf_counter(); detections=detect(image,bundle,cfg,confidence_thresholds); elapsed=time.perf_counter()-started; total+=elapsed

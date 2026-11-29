@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+from tqdm import tqdm
 
 from src.evaluate import calculate_metrics
 from src.make_manifest import load_config
@@ -51,7 +53,7 @@ def tune_and_write_predictions(
     candidate_count = int(cfg["inference"]["threshold_tuning_quantiles"])
     thresholds: dict[str, float] = {}
 
-    for label in cfg["dataset"]["classes"]:
+    for label in tqdm(cfg["dataset"]["classes"], desc=f"Tuning thresholds ({variant})", unit="class", file=sys.stdout, dynamic_ncols=True):
         scores = [float(d["score"]) for row in candidates for d in row["detections"] if d["category"] == label]
         best: tuple[float, float, float] | None = None
         for threshold in _candidate_thresholds(scores, candidate_count, floor):
@@ -61,6 +63,7 @@ def tune_and_write_predictions(
             if best is None or candidate > best:
                 best = candidate
         thresholds[label] = best[2] if best else floor
+        print(f"  {label}: threshold={thresholds[label]:.4f}", flush=True)
 
     final_predictions = filter_predictions(candidates, thresholds)
     output_path.parent.mkdir(parents=True, exist_ok=True)
