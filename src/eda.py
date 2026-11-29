@@ -14,6 +14,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from tqdm import tqdm
 
+from src.make_manifest import load_config
+
 
 def _summarize_numeric(values: list[float]) -> dict[str, float]:
     if not values:
@@ -76,7 +78,11 @@ def _analyze_split_images(records: list[dict[str, Any]], desc: str) -> dict[str,
     }
 
 
-def _check_training_crops(samples_csv: Path) -> tuple[dict[str, Any], dict[str, list[str]]]:
+def _check_training_crops(
+    samples_csv: Path,
+    expected_width: int,
+    expected_height: int,
+) -> tuple[dict[str, Any], dict[str, list[str]]]:
     label_counts: Counter[str] = Counter()
     missing_crops = 0
     bad_shape_crops = 0
@@ -93,7 +99,7 @@ def _check_training_crops(samples_csv: Path) -> tuple[dict[str, Any], dict[str, 
             missing_crops += 1
             continue
         img = cv2.imread(str(crop_path))
-        if img is None or img.shape != (96, 96, 3):
+        if img is None or img.shape != (expected_height, expected_width, 3):
             bad_shape_crops += 1
             continue
         if len(examples_by_label[label]) < 5:
@@ -221,11 +227,18 @@ def _plot_sample_crops(examples_by_label: dict[str, list[str]], out_path: Path) 
     plt.close(fig)
 
 
-def run_eda(interim_dir: Path, reports_dir: Path, figures_dir: Path) -> dict[str, Any]:
+def run_eda(
+    interim_dir: Path,
+    reports_dir: Path,
+    figures_dir: Path,
+    config_path: Path = Path("configs/project_config.yaml"),
+) -> dict[str, Any]:
     """Run full EDA on interim manifests and training crops."""
     figures_dir.mkdir(parents=True, exist_ok=True)
     reports_dir.mkdir(parents=True, exist_ok=True)
 
+    config = load_config(config_path)
+    features = config["features"]
     train_records = json.loads((interim_dir / "train_annotations.json").read_text(encoding="utf-8"))
     eval_annotations = interim_dir / "validation_annotations.json"
     if not eval_annotations.exists():
@@ -234,7 +247,11 @@ def run_eda(interim_dir: Path, reports_dir: Path, figures_dir: Path) -> dict[str
 
     train_info = _analyze_split_images(train_records, desc="EDA train images")
     val_info = _analyze_split_images(val_records, desc="EDA val images")
-    crop_info, crop_examples = _check_training_crops(interim_dir / "training_samples.csv")
+    crop_info, crop_examples = _check_training_crops(
+        interim_dir / "training_samples.csv",
+        expected_width=int(features["resize_width"]),
+        expected_height=int(features["resize_height"]),
+    )
 
     _plot_class_distribution(
         train_info["class_counts"],
@@ -286,9 +303,10 @@ def main() -> None:
     parser.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
     parser.add_argument("--reports-dir", type=Path, default=Path("reports"))
     parser.add_argument("--figures-dir", type=Path, default=Path("reports/figures"))
+    parser.add_argument("--config", type=Path, default=Path("configs/project_config.yaml"))
     args = parser.parse_args()
 
-    summary = run_eda(args.interim_dir, args.reports_dir, args.figures_dir)
+    summary = run_eda(args.interim_dir, args.reports_dir, args.figures_dir, args.config)
     print(json.dumps(summary, indent=2))
 
 

@@ -1,0 +1,417 @@
+{
+  "config": "configs\\project_config.yaml",
+  "run_test": false,
+  "stage_01": {
+    "title": "Download and prepare BDD100K subset",
+    "result": null
+  },
+  "stage_02": {
+    "title": "Create manifests and deterministic data split",
+    "result": {
+      "classes": [
+        "car",
+        "person",
+        "traffic sign"
+      ],
+      "random_seed": 42,
+      "min_box_width": 24.0,
+      "min_box_height": 24.0,
+      "splits": {
+        "train": {
+          "split": "train",
+          "raw_label_entries": 69863,
+          "missing_images_on_disk": 68077,
+          "images_without_valid_boxes": 3,
+          "eligible_images": 1783,
+          "sampled_images": 1200,
+          "total_sampled_boxes": 9368,
+          "class_box_counts": {
+            "car": 7620,
+            "person": 613,
+            "traffic sign": 1135
+          },
+          "rejected_boxes": {
+            "too_small": 12806
+          }
+        },
+        "val": {
+          "split": "val",
+          "raw_label_entries": 10000,
+          "missing_images_on_disk": 9258,
+          "images_without_valid_boxes": 0,
+          "eligible_images": 742,
+          "sampled_images": 600,
+          "total_sampled_boxes": 4809,
+          "class_box_counts": {
+            "car": 3798,
+            "person": 391,
+            "traffic sign": 620
+          },
+          "rejected_boxes": {
+            "too_small": 5450
+          },
+          "validation_images": 300,
+          "test_images": 300
+        },
+        "official_val": {
+          "split": "val",
+          "raw_label_entries": 10000,
+          "missing_images_on_disk": 9258,
+          "images_without_valid_boxes": 0,
+          "eligible_images": 742,
+          "sampled_images": 600,
+          "total_sampled_boxes": 4809,
+          "class_box_counts": {
+            "car": 3798,
+            "person": 391,
+            "traffic sign": 620
+          },
+          "rejected_boxes": {
+            "too_small": 5450
+          },
+          "validation_images": 300,
+          "test_images": 300
+        }
+      }
+    }
+  },
+  "stage_03": {
+    "title": "Build balanced training crops",
+    "result": {
+      "train_images": 1200,
+      "crop_size": [
+        64,
+        128
+      ],
+      "target_positives_per_class": 2000,
+      "total_positives": 3748,
+      "positives_per_class": {
+        "car": 2000,
+        "person": 613,
+        "traffic sign": 1135
+      },
+      "hflip_augmented_per_class": {},
+      "total_negatives": 3000,
+      "neg_to_pos_ratio": 0.8,
+      "negative_sampling": "random crops",
+      "negative_iou_max": 0.2,
+      "seed": 42,
+      "elapsed_seconds": 15.72
+    }
+  },
+  "stage_04": {
+    "title": "Run exploratory data analysis",
+    "result": {
+      "train": {
+        "image_count": 1200,
+        "resolutions": {
+          "1280x720": 1200
+        },
+        "brightness": {
+          "count": 1200,
+          "min": 3.52,
+          "median": 87.61,
+          "mean": 74.35,
+          "p90": 119.15,
+          "max": 158.94
+        },
+        "dark_images_lt_60": 444,
+        "boxes_per_image": {
+          "count": 1200,
+          "min": 1.0,
+          "median": 7.0,
+          "mean": 7.81,
+          "p90": 14.0,
+          "max": 26.0
+        },
+        "class_counts": {
+          "car": 7620,
+          "person": 613,
+          "traffic sign": 1135
+        },
+        "bbox_geometry": {
+          "car": {
+            "width": {
+              "count": 7620,
+              "min": 24.16,
+              "median": 71.53,
+              "mean": 106.61,
+              "p90": 237.77,
+              "max": 781.44
+            },
+            "height": {
+              "count": 7620,
+              "min": 24.16,
+              "median": 54.07,
+              "mean": 81.82,
+              "p90": 175.5,
+              "max": 622.94
+            },
+            "aspect_ratio": {
+              "count": 7620,
+              "min": 0.19,
+              "median": 1.27,
+              "mean": 1.36,
+              "p90": 1.97,
+              "max": 5.72
+            }
+          },
+          "person": {
+            "width": {
+              "count": 613,
+              "min": 24.16,
+              "median": 35.24,
+              "mean": 45.24,
+              "p90": 74.14,
+              "max": 364.35
+            },
+            "height": {
+              "count": 613,
+              "min": 25.46,
+              "median": 85.69,
+              "mean": 103.74,
+              "p90": 181.96,
+              "max": 521.56
+            },
+            "aspect_ratio": {
+              "count": 613,
+              "min": 0.13,
+              "median": 0.43,
+              "mean": 0.47,
+              "p90": 0.7,
+              "max": 1.76
+            }
+          },
+          "traffic sign": {
+            "width": {
+              "count": 1135,
+              "min": 24.16,
+              "median": 43.87,
+              "mean": 55.53,
+              "p90": 93.63,
+              "max": 519.5
+            },
+            "height": {
+              "count": 1135,
+              "min": 24.03,
+              "median": 39.45,
+              "mean": 46.58,
+              "p90": 78.05,
+              "max": 206.61
+            },
+            "aspect_ratio": {
+              "count": 1135,
+              "min": 0.16,
+              "median": 1.04,
+              "mean": 1.28,
+              "p90": 2.14,
+              "max": 7.0
+            }
+          }
+        }
+      },
+      "val": {
+        "image_count": 300,
+        "resolutions": {
+          "1280x720": 300
+        },
+        "brightness": {
+          "count": 300,
+          "min": 0.46,
+          "median": 85.19,
+          "mean": 72.15,
+          "p90": 119.2,
+          "max": 173.32
+        },
+        "dark_images_lt_60": 120,
+        "boxes_per_image": {
+          "count": 300,
+          "min": 1.0,
+          "median": 8.0,
+          "mean": 8.03,
+          "p90": 13.0,
+          "max": 21.0
+        },
+        "class_counts": {
+          "car": 1883,
+          "person": 194,
+          "traffic sign": 332
+        }
+      },
+      "training_crops": {
+        "total_samples": 6748,
+        "label_counts": {
+          "background": 3000,
+          "car": 2000,
+          "person": 613,
+          "traffic sign": 1135
+        },
+        "missing_crops": 0,
+        "bad_shape_crops": 6748
+      }
+    }
+  },
+  "stage_05": {
+    "title": "Train HOG and HOG-LBP Linear SVM models",
+    "result": {
+      "hog": {
+        "variant": "hog",
+        "classes": [
+          "background",
+          "car",
+          "person",
+          "traffic sign"
+        ],
+        "feature_length": 3780,
+        "sample_counts": {
+          "car": 2000,
+          "traffic sign": 1135,
+          "person": 613,
+          "background": 3000
+        },
+        "train_seconds": 40.5687412999996,
+        "C": 0.01
+      },
+      "hog_lbp": {
+        "variant": "hog_lbp",
+        "classes": [
+          "background",
+          "car",
+          "person",
+          "traffic sign"
+        ],
+        "feature_length": 3790,
+        "sample_counts": {
+          "car": 2000,
+          "traffic sign": 1135,
+          "person": 613,
+          "background": 3000
+        },
+        "train_seconds": 30.77822279999964,
+        "C": 0.01
+      }
+    }
+  },
+  "stage_06": {
+    "title": "Run validation inference for both models",
+    "result": {
+      "hog": {
+        "images": 300,
+        "seconds_per_image": 1.8406210633333346,
+        "predictions": "outputs\\validation_hog.json"
+      },
+      "hog_lbp": {
+        "images": 300,
+        "seconds_per_image": 2.2516475026666556,
+        "predictions": "outputs\\validation_hog_lbp.json"
+      }
+    }
+  },
+  "stage_07": {
+    "title": "Evaluate validation and create report artefacts",
+    "result": {
+      "hog": {
+        "split": "validation",
+        "iou_threshold": 0.5,
+        "images": 300,
+        "classes": {
+          "car": {
+            "AP@0.5": 0.006603271741703094,
+            "precision": 0.024411584565578792,
+            "recall": 0.14816781731279874,
+            "f1": 0.041917067307692304,
+            "ground_truth": 1883,
+            "TP": 279,
+            "FP": 11150,
+            "FN": 1604
+          },
+          "person": {
+            "AP@0.5": 3.0999238769489185e-05,
+            "precision": 0.0011823126034523528,
+            "recall": 0.02577319587628866,
+            "f1": 0.0022609088853719197,
+            "ground_truth": 194,
+            "TP": 5,
+            "FP": 4224,
+            "FN": 189
+          },
+          "traffic sign": {
+            "AP@0.5": 0.009371818662887825,
+            "precision": 0.011548491245498572,
+            "recall": 0.28012048192771083,
+            "f1": 0.022182468694096603,
+            "ground_truth": 332,
+            "TP": 93,
+            "FP": 7960,
+            "FN": 239
+          }
+        },
+        "seconds_per_image": 1.8406210633333346,
+        "mAP@0.5": 0.005335363214453469
+      },
+      "hog_visualizations": 12,
+      "hog_lbp": {
+        "split": "validation",
+        "iou_threshold": 0.5,
+        "images": 300,
+        "classes": {
+          "car": {
+            "AP@0.5": 0.005302744416969152,
+            "precision": 0.027816411682892908,
+            "recall": 0.14869888475836432,
+            "f1": 0.04686584651435266,
+            "ground_truth": 1883,
+            "TP": 280,
+            "FP": 9786,
+            "FN": 1603
+          },
+          "person": {
+            "AP@0.5": 3.384239987132496e-05,
+            "precision": 0.0017094017094017094,
+            "recall": 0.020618556701030927,
+            "f1": 0.003157063930544593,
+            "ground_truth": 194,
+            "TP": 4,
+            "FP": 2336,
+            "FN": 190
+          },
+          "traffic sign": {
+            "AP@0.5": 0.007199206504038413,
+            "precision": 0.01415263346470799,
+            "recall": 0.23795180722891565,
+            "f1": 0.026716266486303687,
+            "ground_truth": 332,
+            "TP": 79,
+            "FP": 5503,
+            "FN": 253
+          }
+        },
+        "seconds_per_image": 2.2516475026666556,
+        "mAP@0.5": 0.004178597773626297
+      },
+      "hog_lbp_visualizations": 12,
+      "comparison": [
+        {
+          "model": "hog",
+          "mAP@0.5": 0.005335363214453469,
+          "precision": 0.012380796138176572,
+          "recall": 0.1513538317055994,
+          "F1": 0.022120148295720277,
+          "seconds/image": 1.8406210633333346
+        },
+        {
+          "model": "hog_lbp",
+          "mAP@0.5": 0.004178597773626297,
+          "precision": 0.014559482285667537,
+          "recall": 0.135756416229437,
+          "F1": 0.025579725643733647,
+          "seconds/image": 2.2516475026666556
+        }
+      ]
+    }
+  },
+  "stage_08": {
+    "title": "Run final test for selected HOG-LBP model",
+    "result": "Skipped; use --run-test after validation tuning is complete."
+  }
+}

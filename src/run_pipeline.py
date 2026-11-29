@@ -46,7 +46,7 @@ def run(config: Path, run_test: bool = False, download: bool = False) -> dict[st
     _run_stage(summary, "03", "Build balanced training crops", lambda: build_training_data(config, interim, figures))
 
     # 4. Analyze the prepared data and save EDA numbers plus charts.
-    _run_stage(summary, "04", "Run exploratory data analysis", lambda: run_eda(interim, reports, figures))
+    _run_stage(summary, "04", "Run exploratory data analysis", lambda: run_eda(interim, reports, figures, config))
 
     # 5. Train baseline HOG and proposed HOG-LBP Linear SVM models.
     _run_stage(summary, "05", "Train HOG and HOG-LBP Linear SVM models", lambda: train_all(config, interim / "training_samples.csv", models))
