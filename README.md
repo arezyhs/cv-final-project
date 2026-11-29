@@ -26,11 +26,13 @@ notebooks/      notebook eksekusi eksperimen
 
 ## Reproduksi eksperimen
 
+Konfigurasi saat ini memerlukan subset baru berisi 1.200 image `train` dan 600 image official `val`.
+
 ```powershell
 python -m src.run_pipeline --download
 ```
 
-Setelah subset BDD100K tersedia, eksperimen berikutnya menggunakan:
+Setelah subset tersebut tersedia, eksperimen berikutnya menggunakan:
 
 ```powershell
 python -m src.run_pipeline

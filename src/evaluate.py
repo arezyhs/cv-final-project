@@ -24,7 +24,7 @@ def evaluate(config: Path, annotations: Path, predictions: Path, output: Path, f
             tp.append(int(matched)); fp.append(int(not matched))
             if matched: used[name].add(best)
         ctp, cfp = np.cumsum(tp), np.cumsum(fp); recall = ctp / max(total, 1); precision = ctp / np.maximum(ctp + cfp, 1)
-        ap = float(np.trapz(np.r_[1, precision], np.r_[0, recall])) if len(recall) else 0.0; p = float(precision[-1]) if len(precision) else 0.0; r = float(recall[-1]) if len(recall) else 0.0
+        ap = float(np.trapezoid(np.r_[1, precision], np.r_[0, recall])) if len(recall) else 0.0; p = float(precision[-1]) if len(precision) else 0.0; r = float(recall[-1]) if len(recall) else 0.0
         metrics = {"AP@0.5": ap, "precision": p, "recall": r, "f1": 2*p*r/max(p+r, 1e-12), "ground_truth": total, "TP": int(ctp[-1]) if len(ctp) else 0, "FP": int(cfp[-1]) if len(cfp) else 0, "FN": max(total - (int(ctp[-1]) if len(ctp) else 0), 0)}
         report["classes"][label] = metrics; rows.append({"class": label, **metrics}); curves[label] = (recall, precision); ap_values.append(ap)
     report["mAP@0.5"] = float(np.mean(ap_values)) if ap_values else 0.0; output.parent.mkdir(parents=True, exist_ok=True); output.write_text(json.dumps(report, indent=2), encoding="utf-8")

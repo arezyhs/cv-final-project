@@ -232,6 +232,23 @@ def run_make_manifest(config_path: Path, output_dir: Path) -> dict[str, Any]:
         seed=seed,
     )
 
+    if bool(ds.get("require_configured_image_limits", False)):
+        missing_requirements: list[str] = []
+        if len(train_records) < int(ds["train_image_limit"]):
+            missing_requirements.append(
+                f"train: {len(train_records)}/{int(ds['train_image_limit'])} image tersedia"
+            )
+        if len(val_records) < int(ds["val_image_limit"]):
+            missing_requirements.append(
+                f"official val: {len(val_records)}/{int(ds['val_image_limit'])} image tersedia"
+            )
+        if missing_requirements:
+            detail = "; ".join(missing_requirements)
+            raise RuntimeError(
+                f"Subset lokal belum sesuai konfigurasi ({detail}). "
+                "Jalankan 'python -m src.run_pipeline --download' untuk menyiapkan ulang subset BDD100K."
+            )
+
     write_split_outputs("train", train_records, output_dir)
     # BDD100K test labels are not public. Reserve two disjoint deterministic
     # subsets from official labelled val for validation and final test instead.

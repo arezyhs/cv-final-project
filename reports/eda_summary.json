@@ -1,0 +1,149 @@
+{
+  "train": {
+    "image_count": 597,
+    "resolutions": {
+      "1280x720": 597
+    },
+    "brightness": {
+      "count": 597,
+      "min": 5.4,
+      "median": 83.41,
+      "mean": 72.92,
+      "p90": 116.09,
+      "max": 165.33
+    },
+    "dark_images_lt_60": 228,
+    "boxes_per_image": {
+      "count": 597,
+      "min": 1.0,
+      "median": 7.0,
+      "mean": 7.93,
+      "p90": 13.0,
+      "max": 26.0
+    },
+    "class_counts": {
+      "car": 3830,
+      "person": 354,
+      "traffic sign": 548
+    },
+    "bbox_geometry": {
+      "car": {
+        "width": {
+          "count": 3830,
+          "min": 24.16,
+          "median": 74.25,
+          "mean": 111.31,
+          "p90": 248.48,
+          "max": 750.94
+        },
+        "height": {
+          "count": 3830,
+          "min": 24.16,
+          "median": 56.29,
+          "mean": 86.16,
+          "p90": 186.25,
+          "max": 588.79
+        },
+        "aspect_ratio": {
+          "count": 3830,
+          "min": 0.19,
+          "median": 1.27,
+          "mean": 1.35,
+          "p90": 1.94,
+          "max": 5.72
+        }
+      },
+      "person": {
+        "width": {
+          "count": 354,
+          "min": 24.3,
+          "median": 34.95,
+          "mean": 47.02,
+          "p90": 76.2,
+          "max": 420.9
+        },
+        "height": {
+          "count": 354,
+          "min": 26.05,
+          "median": 84.0,
+          "mean": 103.62,
+          "p90": 184.64,
+          "max": 521.56
+        },
+        "aspect_ratio": {
+          "count": 354,
+          "min": 0.13,
+          "median": 0.44,
+          "mean": 0.48,
+          "p90": 0.67,
+          "max": 1.62
+        }
+      },
+      "traffic sign": {
+        "width": {
+          "count": 548,
+          "min": 24.16,
+          "median": 45.6,
+          "mean": 56.23,
+          "p90": 94.3,
+          "max": 364.34
+        },
+        "height": {
+          "count": 548,
+          "min": 24.16,
+          "median": 39.16,
+          "mean": 46.85,
+          "p90": 77.69,
+          "max": 206.61
+        },
+        "aspect_ratio": {
+          "count": 548,
+          "min": 0.16,
+          "median": 1.09,
+          "mean": 1.29,
+          "p90": 2.16,
+          "max": 7.05
+        }
+      }
+    }
+  },
+  "val": {
+    "image_count": 150,
+    "resolutions": {
+      "1280x720": 150
+    },
+    "brightness": {
+      "count": 150,
+      "min": 8.98,
+      "median": 81.13,
+      "mean": 69.34,
+      "p90": 111.9,
+      "max": 151.73
+    },
+    "dark_images_lt_60": 63,
+    "boxes_per_image": {
+      "count": 150,
+      "min": 1.0,
+      "median": 8.0,
+      "mean": 7.91,
+      "p90": 14.0,
+      "max": 20.0
+    },
+    "class_counts": {
+      "car": 940,
+      "person": 105,
+      "traffic sign": 141
+    }
+  },
+  "training_crops": {
+    "total_samples": 4693,
+    "label_counts": {
+      "background": 1791,
+      "car": 2000,
+      "person": 354,
+      "traffic sign": 548
+    },
+    "missing_crops": 0,
+    "bad_shape_crops": 4693
+  }
+}

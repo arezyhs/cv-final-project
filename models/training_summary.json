@@ -1,0 +1,38 @@
+{
+  "hog": {
+    "variant": "hog",
+    "classes": [
+      "background",
+      "car",
+      "person",
+      "traffic sign"
+    ],
+    "feature_length": 3780,
+    "sample_counts": {
+      "car": 2000,
+      "traffic sign": 548,
+      "person": 354,
+      "background": 1791
+    },
+    "train_seconds": 33.748409300000276,
+    "C": 0.01
+  },
+  "hog_lbp": {
+    "variant": "hog_lbp",
+    "classes": [
+      "background",
+      "car",
+      "person",
+      "traffic sign"
+    ],
+    "feature_length": 3790,
+    "sample_counts": {
+      "car": 2000,
+      "traffic sign": 548,
+      "person": 354,
+      "background": 1791
+    },
+    "train_seconds": 31.09939200000008,
+    "C": 0.01
+  }
+}

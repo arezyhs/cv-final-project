@@ -17,6 +17,7 @@ dataset:
   val_image_limit: 600
   validation_image_limit: 300
   test_image_limit: 300
+  require_configured_image_limits: true
   split_ratios: {train: 0.75, validation: 0.125, test: 0.125}
   min_box_width: 24
   min_box_height: 24
