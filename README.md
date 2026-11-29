@@ -1,42 +1,45 @@
 # Final Project VISKOM — Kelompok 2-2
 
-Object detection klasik pada BDD100K dengan **Selective Search + HOG + Linear SVM**.
+Proyek ini mengimplementasikan deteksi objek jalan raya pada BDD100K dengan dua konfigurasi metode klasik: **Selective Search + HOG + Linear SVM** sebagai baseline dan **Selective Search + HOG-LBP + Linear SVM** sebagai model usulan.
 
-## Status workspace
+## Ruang lingkup eksperimen
 
-Workspace ini menyiapkan struktur kerja tim. Dataset, model, dan metrik hasil belum tersedia karena harus diperoleh melalui eksperimen. Setiap hasil eksperimen dicatat di `reports/experiment_log.md`.
+Eksperimen mencakup tiga kelas objek, yaitu `car`, `person`, dan `traffic sign`. Region yang tidak memiliki overlap berarti terhadap anotasi target diperlakukan sebagai `background`. Bounding box dengan lebar atau tinggi di bawah 24 px tidak digunakan.
 
-## Isi folder
+Data training berasal dari maksimal 1.200 image official `train`. Sebanyak 600 image berlabel dari official `val` dibagi secara deterministik menjadi validation dan test, masing-masing 300 image, menggunakan seed 42. Official BDD100K `test` tidak digunakan karena ground truth tidak tersedia untuk publik.
+
+Seluruh crop diubah ke ukuran 64×128 px. HOG menggunakan 9 orientation, cell 8×8, dan block 2×2. Model usulan menambahkan histogram uniform LBP dengan radius 1 dan 8 points. Pada inference, Selective Search mode `fast` berjalan pada image 0,5×; maksimum 400 proposal dipetakan kembali ke ukuran asli dan disaring dengan class-wise NMS 0,4.
+
+## Struktur proyek
 
 ```text
-configs/       parameter eksperimen yang disepakati
-data/raw/      dataset BDD100K hasil unduhan (tidak di-commit)
-data/interim/  manifest sampel dan crop kandidat
-data/processed/ HOG feature siap dipakai untuk training
-src/           script pipeline
-models/        Linear SVM tersimpan
-outputs/       prediction, evaluation, dan visualization
-reports/       log eksperimen dan bahan angka untuk PPT
-docs/          panduan teknis dan checklist
+configs/        konfigurasi eksperimen
+data/raw/       BDD100K hasil unduhan
+data/interim/   manifest, crop, dan statistik data turunan
+src/            implementasi pipeline
+models/         model HOG dan HOG-LBP tersimpan
+outputs/        hasil prediksi per image
+reports/        EDA, metrik, grafik, dan log eksperimen
+docs/           ringkasan metode dan referensi
+notebooks/      notebook eksekusi eksperimen
 ```
 
-## Baseline awal
+## Reproduksi eksperimen
 
-- Gunakan satu class terlebih dahulu: `car`.
-- Ambil 600 image dari `train` dan 150 image dari `val` dengan `random_seed: 42`.
-- `train` dipakai untuk training, sedangkan `val` dipakai untuk evaluation. Folder `test` jangan dipakai untuk menghitung mAP karena tidak punya ground truth.
-- Setiap region proposal di-resize ke 96×96 sebelum HOG feature extraction.
-- Gunakan Selective Search mode `fast`, lalu Linear SVM dan NMS.
+```powershell
+python -m src.run_pipeline --download
+```
 
-Parameter tersebut merupakan baseline awal. Setiap perubahan parameter harus dicatat beserta alasannya pada experiment log agar hasil dapat ditelusuri.
+Setelah subset BDD100K tersedia, eksperimen berikutnya menggunakan:
 
-## Urutan kerja singkat
+```powershell
+python -m src.run_pipeline
+```
 
-1. Baca [panduan tim](docs/GUIDE_TEAM_2_2.md) dan tetapkan pembagian tugas.
-2. Unduh BDD100K, kemudian ekstrak ke `data/raw/bdd100k/`.
-3. Buat Python environment dan instal dependency dari `requirements.txt`.
-4. Jalankan pipeline secara berurutan: parsing annotation, sampling, pembuatan training crop, HOG feature extraction, SVM training, prediction, dan evaluation.
-5. Catat setiap eksperimen di `reports/experiment_log.md`. Simpan contoh prediction yang bagus maupun yang salah di `reports/figures/`.
-6. Setelah selesai, masukkan source code dan PPT ke Google Drive kelompok. Link Drive kemudian ditempel pada sheet pembagian kelompok.
+Evaluasi pada test dilakukan setelah pemilihan parameter dari validation selesai:
 
-Dokumen utama: [panduan kerja Team 2-2](docs/GUIDE_TEAM_2_2.md).
+```powershell
+python -m src.run_pipeline --run-test
+```
+
+Artefak hasil dicatat pada [reports/README.md](reports/README.md). Notebook yang menjalankan tahap yang sama secara terpisah tersedia pada [final_project_pipeline.ipynb](notebooks/final_project_pipeline.ipynb).

@@ -96,7 +96,7 @@ def download_dataset(
 
     # 3. Copy deterministic image subsets per split
     allowed_classes = set(ds["classes"])
-    seed = int(ds["random_seed"])
+    seed = int(cfg.get("project", {}).get("random_seed", ds.get("random_seed", 42)))
     min_w = float(ds["min_box_width"])
     min_h = float(ds["min_box_height"])
 

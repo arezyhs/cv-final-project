@@ -85,7 +85,7 @@ def _check_training_crops(samples_csv: Path) -> tuple[dict[str, Any], dict[str, 
     with samples_csv.open("r", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
-    for row in tqdm(rows, desc="Verifying 96x96 crops"):
+    for row in tqdm(rows, desc="Verifying training crops"):
         label = row["label"]
         label_counts[label] += 1
         crop_path = Path(row["crop_path"])
@@ -227,7 +227,10 @@ def run_eda(interim_dir: Path, reports_dir: Path, figures_dir: Path) -> dict[str
     reports_dir.mkdir(parents=True, exist_ok=True)
 
     train_records = json.loads((interim_dir / "train_annotations.json").read_text(encoding="utf-8"))
-    val_records = json.loads((interim_dir / "val_annotations.json").read_text(encoding="utf-8"))
+    eval_annotations = interim_dir / "validation_annotations.json"
+    if not eval_annotations.exists():
+        eval_annotations = interim_dir / "val_annotations.json"
+    val_records = json.loads(eval_annotations.read_text(encoding="utf-8"))
 
     train_info = _analyze_split_images(train_records, desc="EDA train images")
     val_info = _analyze_split_images(val_records, desc="EDA val images")

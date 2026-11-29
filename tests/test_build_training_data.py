@@ -27,7 +27,7 @@ def test_crop_and_resize_shape_and_hflip() -> None:
     assert not np.array_equal(crop_orig, crop_flip)
 
 
-def test_sample_balanced_positives_balances_minority_with_hflip() -> None:
+def test_sample_balanced_positives_respects_per_class_cap() -> None:
     records = []
     for i in range(6):
         boxes = [{"category": "car", "x1": 10, "y1": 10, "x2": 60, "y2": 60} for _ in range(5)]
@@ -47,11 +47,12 @@ def test_sample_balanced_positives_balances_minority_with_hflip() -> None:
         records,
         classes=["car", "person", "bus"],
         seed=42,
-        allow_hflip_augment=True,
+        max_per_class=3,
+        allow_hflip_augment=False,
     )
 
-    assert target == 4  # bus has 2 -> doubled to 4, matching person=4
+    assert target == 3
     counts = {c: sum(1 for s in selected if s["category"] == c) for c in ["car", "person", "bus"]}
-    assert counts == {"car": 4, "person": 4, "bus": 4}
+    assert counts == {"car": 3, "person": 3, "bus": 2}
     bus_flips = sum(1 for s in selected if s["category"] == "bus" and s["hflip"])
-    assert bus_flips == 2
+    assert bus_flips == 0

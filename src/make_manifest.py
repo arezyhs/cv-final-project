@@ -207,7 +207,7 @@ def run_make_manifest(config_path: Path, output_dir: Path) -> dict[str, Any]:
 
     raw_root = Path(ds["raw_root"])
     allowed_classes = set(ds["classes"])
-    seed = int(ds["random_seed"])
+    seed = int(cfg.get("project", {}).get("random_seed", ds.get("random_seed", 42)))
     min_width = float(ds["min_box_width"])
     min_height = float(ds["min_box_height"])
 
@@ -233,7 +233,24 @@ def run_make_manifest(config_path: Path, output_dir: Path) -> dict[str, Any]:
     )
 
     write_split_outputs("train", train_records, output_dir)
-    write_split_outputs("val", val_records, output_dir)
+    # BDD100K test labels are not public. Reserve two disjoint deterministic
+    # subsets from official labelled val for validation and final test instead.
+    val_limit = int(ds.get("validation_image_limit", 0))
+    test_limit = int(ds.get("test_image_limit", 0))
+    if val_limit and test_limit:
+        shuffled = list(val_records)
+        random.Random(seed).shuffle(shuffled)
+        validation_records, test_records = shuffled[:val_limit], shuffled[val_limit:val_limit + test_limit]
+        for rec in validation_records:
+            rec["split"] = "validation"
+        for rec in test_records:
+            rec["split"] = "test"
+        write_split_outputs("validation", validation_records, output_dir)
+        write_split_outputs("test", test_records, output_dir)
+        val_stats["validation_images"] = len(validation_records)
+        val_stats["test_images"] = len(test_records)
+    else:
+        write_split_outputs("val", val_records, output_dir)
 
     summary = {
         "classes": sorted(allowed_classes),
@@ -243,6 +260,7 @@ def run_make_manifest(config_path: Path, output_dir: Path) -> dict[str, Any]:
         "splits": {
             "train": train_stats,
             "val": val_stats,
+            "official_val": val_stats,
         },
     }
     stats_path = output_dir / "dataset_stats.json"
