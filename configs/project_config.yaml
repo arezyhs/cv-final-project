@@ -43,19 +43,19 @@ training:
   positive_proposal_iou_min: 0.65
   max_background_samples: 6000
   proposal_negative_crops_per_image: 20
-  proposal_negative_candidates_per_image: 1500
+  proposal_negative_candidates_per_image: 1000
   proposal_negative_source_images: 350
   negative_iou_max: 0.25
   hard_negative_mining_rounds: 1
   hard_negative_source_images: 500
   hard_negative_max_samples: 6000
-  svm_c_candidates: [0.5, 1.0, 2.0, 5.0]
+  svm_c_candidates: [0.5, 1.0]
   svm_max_iter: 20000
 
 inference:
-  downscale: 0.75
+  downscale: 0.65
   selective_search_mode: "fast"
-  max_proposals: 1500
+  max_proposals: 1000
   min_proposal_width: 24
   min_proposal_height: 24
   max_proposal_area_ratio: 0.45
