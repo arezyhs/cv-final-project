@@ -1,108 +1,108 @@
 {
   "train": {
-    "image_count": 1200,
+    "image_count": 1700,
     "resolutions": {
-      "1280x720": 1200
+      "1280x720": 1700
     },
     "brightness": {
-      "count": 1200,
-      "min": 3.52,
-      "median": 87.61,
-      "mean": 74.35,
-      "p90": 119.15,
-      "max": 158.94
+      "count": 1700,
+      "min": 0.33,
+      "median": 85.34,
+      "mean": 73.36,
+      "p90": 117.97,
+      "max": 168.49
     },
-    "dark_images_lt_60": 444,
+    "dark_images_lt_60": 656,
     "boxes_per_image": {
-      "count": 1200,
+      "count": 1700,
       "min": 1.0,
-      "median": 7.0,
-      "mean": 7.81,
-      "p90": 14.0,
+      "median": 8.0,
+      "mean": 7.83,
+      "p90": 13.0,
       "max": 26.0
     },
     "class_counts": {
-      "car": 7620,
-      "person": 613,
-      "traffic sign": 1135
+      "car": 10798,
+      "person": 893,
+      "traffic sign": 1627
     },
     "bbox_geometry": {
       "car": {
         "width": {
-          "count": 7620,
+          "count": 10798,
           "min": 24.16,
-          "median": 71.53,
-          "mean": 106.61,
-          "p90": 237.77,
+          "median": 71.94,
+          "mean": 107.75,
+          "p90": 240.78,
           "max": 781.44
         },
         "height": {
-          "count": 7620,
+          "count": 10798,
           "min": 24.16,
-          "median": 54.07,
-          "mean": 81.82,
-          "p90": 175.5,
+          "median": 55.01,
+          "mean": 82.78,
+          "p90": 178.84,
           "max": 622.94
         },
         "aspect_ratio": {
-          "count": 7620,
+          "count": 10798,
           "min": 0.19,
           "median": 1.27,
-          "mean": 1.36,
-          "p90": 1.97,
-          "max": 5.72
+          "mean": 1.35,
+          "p90": 1.96,
+          "max": 6.65
         }
       },
       "person": {
         "width": {
-          "count": 613,
+          "count": 893,
           "min": 24.16,
-          "median": 35.24,
-          "mean": 45.24,
-          "p90": 74.14,
-          "max": 364.35
+          "median": 35.5,
+          "mean": 46.96,
+          "p90": 75.71,
+          "max": 842.83
         },
         "height": {
-          "count": 613,
+          "count": 893,
           "min": 25.46,
-          "median": 85.69,
-          "mean": 103.74,
-          "p90": 181.96,
+          "median": 87.82,
+          "mean": 105.1,
+          "p90": 184.93,
           "max": 521.56
         },
         "aspect_ratio": {
-          "count": 613,
+          "count": 893,
           "min": 0.13,
           "median": 0.43,
           "mean": 0.47,
-          "p90": 0.7,
-          "max": 1.76
+          "p90": 0.69,
+          "max": 2.06
         }
       },
       "traffic sign": {
         "width": {
-          "count": 1135,
+          "count": 1627,
           "min": 24.16,
-          "median": 43.87,
-          "mean": 55.53,
-          "p90": 93.63,
+          "median": 43.91,
+          "mean": 55.75,
+          "p90": 92.74,
           "max": 519.5
         },
         "height": {
-          "count": 1135,
+          "count": 1627,
           "min": 24.03,
-          "median": 39.45,
-          "mean": 46.58,
-          "p90": 78.05,
+          "median": 39.93,
+          "mean": 46.92,
+          "p90": 77.16,
           "max": 206.61
         },
         "aspect_ratio": {
-          "count": 1135,
+          "count": 1627,
           "min": 0.16,
-          "median": 1.04,
-          "mean": 1.28,
-          "p90": 2.14,
-          "max": 7.0
+          "median": 1.05,
+          "mean": 1.27,
+          "p90": 2.09,
+          "max": 7.05
         }
       }
     }
@@ -136,12 +136,12 @@
     }
   },
   "training_crops": {
-    "total_samples": 5948,
+    "total_samples": 12900,
     "label_counts": {
-      "background": 3000,
-      "car": 1200,
-      "person": 613,
-      "traffic sign": 1135
+      "background": 6000,
+      "car": 2500,
+      "person": 1900,
+      "traffic sign": 2500
     },
     "missing_crops": 0,
     "bad_shape_crops": 0

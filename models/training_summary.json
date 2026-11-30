@@ -7,31 +7,33 @@
       "person",
       "traffic sign"
     ],
-    "feature_length": 3780,
+    "feature_length": 1764,
     "sample_counts": {
-      "car": 1200,
-      "traffic sign": 1135,
-      "person": 613,
-      "background": 3000
+      "car": 2500,
+      "person": 1900,
+      "traffic sign": 2500,
+      "background": 12000
     },
-    "train_seconds": 23.659068999999363,
-    "C": 0.001,
+    "hard_negatives_added": 6000,
+    "train_seconds": 859.8485586000006,
+    "C_round1": 1.0,
+    "C": 2.0,
     "C_selection": [
       {
-        "C": 0.001,
-        "balanced_accuracy": 0.6581918403710468
-      },
-      {
-        "C": 0.01,
-        "balanced_accuracy": 0.6094932577629741
-      },
-      {
-        "C": 0.1,
-        "balanced_accuracy": 0.5859581945489059
+        "C": 0.5,
+        "balanced_accuracy": 0.5514078947368422
       },
       {
         "C": 1.0,
-        "balanced_accuracy": 0.5803840075570359
+        "balanced_accuracy": 0.5522467105263158
+      },
+      {
+        "C": 2.0,
+        "balanced_accuracy": 0.5599999999999999
+      },
+      {
+        "C": 5.0,
+        "balanced_accuracy": 0.5538256578947368
       }
     ]
   },
@@ -43,31 +45,33 @@
       "person",
       "traffic sign"
     ],
-    "feature_length": 3790,
+    "feature_length": 1924,
     "sample_counts": {
-      "car": 1200,
-      "traffic sign": 1135,
-      "person": 613,
-      "background": 3000
+      "car": 2500,
+      "person": 1900,
+      "traffic sign": 2500,
+      "background": 12000
     },
-    "train_seconds": 26.28509639999902,
-    "C": 0.001,
+    "hard_negatives_added": 6000,
+    "train_seconds": 2235.3064644999995,
+    "C_round1": 0.5,
+    "C": 5.0,
     "C_selection": [
       {
-        "C": 0.001,
-        "balanced_accuracy": 0.6733493606962502
-      },
-      {
-        "C": 0.01,
-        "balanced_accuracy": 0.6273297428458866
-      },
-      {
-        "C": 0.1,
-        "balanced_accuracy": 0.6124518955266645
+        "C": 0.5,
+        "balanced_accuracy": 0.5923662280701755
       },
       {
         "C": 1.0,
-        "balanced_accuracy": 0.6147524041044375
+        "balanced_accuracy": 0.5994046052631579
+      },
+      {
+        "C": 2.0,
+        "balanced_accuracy": 0.6027587719298245
+      },
+      {
+        "C": 5.0,
+        "balanced_accuracy": 0.6033530701754387
       }
     ]
   }

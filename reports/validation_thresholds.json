@@ -3,11 +3,11 @@
     "variant": "hog",
     "selection_split": "validation",
     "objective": "per-class F1@0.5",
-    "candidate_floor": 0.0,
+    "candidate_floor": -0.5,
     "thresholds": {
-      "car": 0.3936936562020619,
-      "person": 0.4979800719337434,
-      "traffic sign": 0.8119678399028845
+      "car": -0.0356953474615318,
+      "person": 0.15217496680567638,
+      "traffic sign": 0.056579743536519456
     },
     "candidate_predictions": "outputs\\validation_hog_candidates.json",
     "final_predictions": "outputs\\validation_hog.json"
@@ -16,11 +16,11 @@
     "variant": "hog_lbp",
     "selection_split": "validation",
     "objective": "per-class F1@0.5",
-    "candidate_floor": 0.0,
+    "candidate_floor": -0.5,
     "thresholds": {
-      "car": 0.17632782132652103,
-      "person": 1.0487140358021874,
-      "traffic sign": 0.972267925882827
+      "car": 0.023097202796201477,
+      "person": 0.059725895955388596,
+      "traffic sign": 0.09090070980608134
     },
     "candidate_predictions": "outputs\\validation_hog_lbp_candidates.json",
     "final_predictions": "outputs\\validation_hog_lbp.json"
