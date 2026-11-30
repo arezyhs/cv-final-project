@@ -115,10 +115,11 @@ def detect(
         if not items:
             continue
         min_score = min(d["score"] for d in items)
+        shifted_scores = [float(d["score"] - min_score + 1.0) for d in items]
         indices = cv2.dnn.NMSBoxes(
             [[d["x1"], d["y1"], d["x2"] - d["x1"], d["y2"] - d["y1"]] for d in items],
-            [d["score"] for d in items],
-            float(min_score) - 1.0,
+            shifted_scores,
+            0.0,
             nms_iou,
         )
         final.extend(items[int(i)] for i in np.asarray(indices).reshape(-1))

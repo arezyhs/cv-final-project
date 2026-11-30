@@ -41,3 +41,34 @@ def test_compute_voc_ap_monotonic_envelope() -> None:
     # Monotonic envelope: [1.0, 0.8, 0.8, 0.8, 0.8] -> 0.25*1.0 + 0.75*0.8 = 0.85
     assert abs(ap - 0.85) < 1e-6
     assert compute_voc_ap(np.array([]), np.array([])) == 0.0
+
+
+def test_detect_handles_negative_candidate_scores(monkeypatch) -> None:
+    from src import predict
+
+    class DummyModel:
+        def decision_function(self, x):
+            return np.array([[-0.3, -0.8], [-0.4, -0.9]], dtype=np.float32)
+
+    img = np.zeros((100, 100, 3), dtype=np.uint8)
+    monkeypatch.setattr(predict, "selective_search", lambda image, cfg: [(10, 10, 50, 50), (12, 12, 52, 52)])
+    bundle = {"variant": "hog", "classes": ["car", "background"], "model": DummyModel()}
+    cfg = {
+        "dataset": {"classes": ["car"], "background_label": "background"},
+        "features": {
+            "resize_width": 64,
+            "resize_height": 64,
+            "context_padding": 0.10,
+            "hog_orientations": 9,
+            "hog_pixels_per_cell": [8, 8],
+            "hog_cells_per_block": [2, 2],
+        },
+        "inference": {
+            "candidate_confidence_threshold": -0.5,
+            "nms_iou_threshold": 0.4,
+            "class_aspect_ratio_bounds": {"car": [0.5, 2.0]},
+        },
+    }
+    dets = predict.detect(img, bundle, cfg)
+    assert len(dets) == 1
+    assert abs(dets[0]["score"] - (-0.3)) < 1e-6
