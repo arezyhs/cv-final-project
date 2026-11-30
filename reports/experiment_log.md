@@ -10,3 +10,5 @@ Log ini merekam eksperimen Selective Search + HOG-LBP + Linear SVM. Nilai pada s
 | 2026-11-29 16:44 WIB | validation-20261129-164441-167122 | hog_lbp | validation | 0.0079 | 0.0422 | 0.0692 | 0.0507 | 2.744 | images=300; cfg=6f59dd95bf3a; reports\validation_hog_lbp_metrics.json |
 | 2026-11-30 12:22 WIB | validation-20261130-122231-844059 | hog | validation | 0.0654 | 0.1811 | 0.1135 | 0.1389 | 4.149 | images=300; cfg=b7e77401786b; reports\validation_hog_metrics.json |
 | 2026-11-30 12:22 WIB | validation-20261130-122231-844059 | hog_lbp | validation | 0.0874 | 0.2358 | 0.1299 | 0.1650 | 5.746 | images=300; cfg=b7e77401786b; reports\validation_hog_lbp_metrics.json |
+| 2026-11-30 14:45 WIB | validation-20261130-144519-111007 | hog | validation | 0.0673 | 0.2092 | 0.1013 | 0.1353 | 5.189 | images=300; cfg=60893aa4f73c; reports\validation_hog_metrics.json |
+| 2026-11-30 14:45 WIB | validation-20261130-144519-111007 | hog_lbp | validation | 0.0694 | 0.1629 | 0.1136 | 0.1336 | 7.041 | images=300; cfg=60893aa4f73c; reports\validation_hog_lbp_metrics.json |
