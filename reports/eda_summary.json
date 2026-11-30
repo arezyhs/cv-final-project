@@ -136,11 +136,11 @@
     }
   },
   "training_crops": {
-    "total_samples": 12900,
+    "total_samples": 12852,
     "label_counts": {
       "background": 6000,
       "car": 2500,
-      "person": 1900,
+      "person": 1852,
       "traffic sign": 2500
     },
     "missing_crops": 0,

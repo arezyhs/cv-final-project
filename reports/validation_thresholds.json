@@ -5,9 +5,9 @@
     "objective": "per-class F1@0.5",
     "candidate_floor": -0.5,
     "thresholds": {
-      "car": 0.14288919439350664,
-      "person": 0.4473255903248574,
-      "traffic sign": 0.1587846451147408
+      "car": -0.039464557479910255,
+      "person": 0.14814005070705713,
+      "traffic sign": 0.004690883723755416
     },
     "candidate_predictions": "outputs\\validation_hog_candidates.json",
     "final_predictions": "outputs\\validation_hog.json"
@@ -18,9 +18,9 @@
     "objective": "per-class F1@0.5",
     "candidate_floor": -0.5,
     "thresholds": {
-      "car": 0.31247624777027394,
-      "person": 0.5333822247963551,
-      "traffic sign": 0.2900955194253655
+      "car": -0.03469735114565699,
+      "person": 0.19830045039606525,
+      "traffic sign": -0.004821235233609085
     },
     "candidate_predictions": "outputs\\validation_hog_lbp_candidates.json",
     "final_predictions": "outputs\\validation_hog_lbp.json"
