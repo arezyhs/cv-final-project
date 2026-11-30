@@ -6,44 +6,47 @@ Proyek ini mengimplementasikan deteksi objek jalan raya pada BDD100K dengan dua 
 
 Eksperimen mencakup tiga kelas objek, yaitu `car`, `person`, dan `traffic sign`. Region yang tidak memiliki overlap berarti terhadap anotasi target diperlakukan sebagai `background`. Bounding box dengan lebar atau tinggi di bawah 24 px tidak digunakan.
 
-Data training berasal dari maksimal 1.200 image official `train`. Sebanyak 600 image berlabel dari official `val` dibagi secara deterministik menjadi validation dan test, masing-masing 300 image, menggunakan seed 42. Official BDD100K `test` tidak digunakan karena ground truth tidak tersedia untuk publik.
+Data training berasal dari maksimal `1.700` image official `train` (konfigurasi di [project_config.yaml](configs/project_config.yaml)). Sebanyak `600` image berlabel dari official `val` dibagi secara deterministik menjadi `validation` (`300` image) dan `test` (`300` image) menggunakan `random_seed: 42`. Official BDD100K `test` tidak digunakan karena ground truth tidak tersedia untuk publik.
 
-Seluruh crop diubah ke ukuran 64×128 px. HOG menggunakan 9 orientation, cell 8×8, dan block 2×2. Model usulan menambahkan histogram uniform LBP dengan radius 1 dan 8 points. Positive crop diseimbangkan secara deterministik hingga 1.200 crop per class; kekurangan data pada class minoritas dipenuhi dengan horizontal flip. Background crop diambil dari proposal Selective Search ber-IoU kurang dari 0,2 agar distribusi training selaras dengan inference.
+Seluruh crop diberi *context padding* `10%` di sekitar bounding box lalu diubah ke ukuran `64×64` px. HOG menggunakan `9` orientation, cell `8×8`, block `2×2` (`L2-Hys`), serta L2-normalisasi (`1.764` dimensi). Model usulan menambahkan *spatial grid* uniform LBP `4×4` (`radius=1`, `8` points, L2-normalized `160` dimensi) yang digabung dengan bobot `lbp_weight = 0.75` (total `1.924` dimensi).
 
-Pada inference, Selective Search mode `fast` berjalan pada image 0,5×; maksimum 400 proposal dipetakan kembali ke ukuran asli dan disaring dengan class-wise NMS 0,4. Nilai `C` dipilih dengan stratified crop holdout. Confidence threshold dipilih per class hanya dari validation, kemudian digunakan tanpa perubahan pada final test.
+Positive crop diseimbangkan secara deterministik hingga `2.500` crop per class, menggabungkan anotasi ground truth, *proposal-jittered positives* (`IoU >= 0.65`), dan *horizontal flip* untuk class minoritas. Background crop awal diambil hingga `6.000` sampel dari proposal Selective Search (`IoU < 0.25`), lalu diperkuat dengan **1 putaran Hard Negative Mining (HNM)** (hingga `6.000` false positive ber-skor tertinggi dari `500` image training). `LinearSVC` (`class_weight=None`) dilatih langsung pada fitur ternormalisasi L2 dengan pemilihan `C` dari `[0.5, 1.0, 2.0, 5.0]` melalui stratified crop holdout.
+
+Pada inference, Selective Search mode `fast` berjalan pada image `0,75×`; proposal disaring secara geometris (min `24×24` px, rasio area maks `0.45`, aspect ratio `0.20–4.00`, deduplikasi) hingga maksimum `1.500` proposal, disaring dengan *class-specific aspect ratio gating* serta *class-wise NMS* `0.4`. `AP@0.5` dan PR curve dihitung memakai interpolasi PASCAL VOC *monotonic precision envelope* dari seluruh kandidat post-NMS (`candidate_confidence_threshold = -0.5`), sedangkan `precision`, `recall`, `F1`, dan `TP/FP/FN` dihitung menggunakan confidence threshold per class yang dipilih hanya dari `validation`.
 
 ## Struktur proyek
 
 ```text
-configs/        konfigurasi eksperimen
+configs/        konfigurasi eksperimen (project_config.yaml)
 data/raw/       BDD100K hasil unduhan
 data/interim/   manifest, crop, dan statistik data turunan
-src/            implementasi pipeline
+src/            implementasi pipeline (Stage 1–8)
 models/         model HOG dan HOG-LBP tersimpan
-outputs/        hasil prediksi per image
+outputs/        hasil prediksi kandidat dan prediksi final per image
 reports/        EDA, metrik, grafik, dan log eksperimen
 docs/           ringkasan metode dan referensi
 notebooks/      notebook eksekusi eksperimen
+tests/          unit tests pytest
 ```
 
 ## Reproduksi eksperimen
 
-Konfigurasi saat ini memerlukan subset baru berisi 1.200 image `train` dan 600 image official `val`.
+Jika subset BDD100K belum tersedia di `data/raw/`, jalankan dengan `--download`:
 
 ```powershell
 python -m src.run_pipeline --download
 ```
 
-Setelah subset tersebut tersedia, eksperimen berikutnya menggunakan:
+Jika subset sudah tersedia secara lokal, jalankan pipeline training dan evaluasi validation dari Stage 2:
 
 ```powershell
-python -m src.run_pipeline
+python -m src.run_pipeline --from-stage 2
 ```
 
-Evaluasi pada test dilakukan setelah pemilihan parameter dari validation selesai:
+Evaluasi akhir pada `test` set dilakukan **sekali saja** setelah pemilihan parameter pada `validation` selesai:
 
 ```powershell
-python -m src.run_pipeline --run-test
+python -m src.run_pipeline --from-stage 8 --run-test
 ```
 
 Artefak hasil dicatat pada [reports/README.md](reports/README.md). Notebook yang menjalankan tahap yang sama secara terpisah tersedia pada [final_project_pipeline.ipynb](notebooks/final_project_pipeline.ipynb).
