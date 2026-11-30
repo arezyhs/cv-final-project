@@ -10,8 +10,6 @@ data/interim/
 data/processed/
 models/*.joblib
 models/*.pkl
-outputs/
-reports/figures/
 
 # Jupyter and OS files
 .ipynb_checkpoints/
