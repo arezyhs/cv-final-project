@@ -49,4 +49,4 @@ Evaluasi akhir pada `test` set dilakukan **sekali saja** setelah pemilihan param
 python -m src.run_pipeline --from-stage 8 --run-test
 ```
 
-Artefak hasil dicatat pada [reports/README.md](reports/README.md). Notebook yang menjalankan tahap yang sama secara terpisah tersedia pada [final_project_pipeline.ipynb](notebooks/final_project_pipeline.ipynb).
+Artefak hasil dicatat pada [reports/README.md](reports/README.md). Notebook modular tersedia pada [final_project_pipeline.ipynb](notebooks/final_project_pipeline.ipynb), sedangkan versi mandiri (*self-contained* untuk dikumpulkan / Google Colab tanpa folder `src/`) tersedia pada [Final_Project_VISKOM_Kelompok_2_2_Standalone.ipynb](notebooks/Final_Project_VISKOM_Kelompok_2_2_Standalone.ipynb).
