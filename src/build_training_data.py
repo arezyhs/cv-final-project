@@ -8,8 +8,8 @@ import json
 import os
 import random
 import shutil
-import time
 import sys
+import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -17,10 +17,11 @@ from typing import Any
 
 import cv2
 import matplotlib.pyplot as plt
-import numpy as np
 from tqdm import tqdm
 
+from src.features import expand_box_with_padding
 from src.make_manifest import load_config
+from src.predict import selective_search
 
 
 def compute_iou(box_a: tuple[float, float, float, float], box_b: tuple[float, float, float, float]) -> float:
@@ -45,59 +46,17 @@ def compute_iou(box_a: tuple[float, float, float, float], box_b: tuple[float, fl
     return inter_area / union if union > 0.0 else 0.0
 
 
-def extract_selective_search_proposals(
-    image_bgr: np.ndarray,
-    mode: str = "fast",
-    max_proposals: int = 600,
-    min_width: int = 32,
-    min_height: int = 32,
-) -> list[tuple[int, int, int, int]]:
-    """Run OpenCV Selective Search and return filtered (x1, y1, x2, y2) proposals."""
-    ss = cv2.ximgproc.segmentation.createSelectiveSearchSegmentation()
-    ss.setBaseImage(image_bgr)
-    if mode == "quality":
-        ss.switchToSelectiveSearchQuality()
-    else:
-        ss.switchToSelectiveSearchFast()
-
-    rects = ss.process()
-    img_h, img_w = image_bgr.shape[:2]
-    proposals: list[tuple[int, int, int, int]] = []
-    seen: set[tuple[int, int, int, int]] = set()
-
-    for x, y, w, h in rects:
-        if w < min_width or h < min_height:
-            continue
-        x1 = max(0, int(x))
-        y1 = max(0, int(y))
-        x2 = min(img_w, int(x + w))
-        y2 = min(img_h, int(y + h))
-        if (x2 - x1) < min_width or (y2 - y1) < min_height:
-            continue
-        box = (x1, y1, x2, y2)
-        if box in seen:
-            continue
-        seen.add(box)
-        proposals.append(box)
-        if len(proposals) >= max_proposals:
-            break
-
-    return proposals
-
-
 def crop_and_resize(
     image_bgr: np.ndarray,
     box: tuple[float, float, float, float],
     target_width: int,
     target_height: int,
     horizontal_flip: bool = False,
+    context_padding: float = 0.0,
 ) -> np.ndarray:
-    """Crop a bounding box from image_bgr, optionally flip horizontally, and resize."""
+    """Crop a bounding box (with optional context padding), optionally flip horizontally, and resize."""
     img_h, img_w = image_bgr.shape[:2]
-    x1 = max(0, min(img_w - 1, int(round(box[0]))))
-    y1 = max(0, min(img_h - 1, int(round(box[1]))))
-    x2 = max(x1 + 1, min(img_w, int(round(box[2]))))
-    y2 = max(y1 + 1, min(img_h, int(round(box[3]))))
+    x1, y1, x2, y2 = expand_box_with_padding(box, img_w, img_h, context_padding=context_padding)
 
     crop = image_bgr[y1:y2, x1:x2]
     if horizontal_flip:
@@ -113,14 +72,15 @@ def sample_balanced_positives(
     seed: int,
     max_per_class: int,
     allow_hflip_augment: bool = True,
+    extra_positives: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Select one deterministic, balanced positive set with optional flip augmentation."""
-    by_class: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    """Select one deterministic, balanced positive set with optional proposal jitter and flip augmentation."""
+    gt_by_class: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for rec in records:
         for box in rec["boxes"]:
             cat = box["category"]
             if cat in classes:
-                by_class[cat].append(
+                gt_by_class[cat].append(
                     {
                         "category": cat,
                         "image_name": rec["image_name"],
@@ -129,65 +89,121 @@ def sample_balanced_positives(
                         "y1": box["y1"],
                         "x2": box["x2"],
                         "y2": box["y2"],
+                        "max_iou": 1.0,
+                        "is_proposal": False,
                     }
                 )
 
-    counts = [len(by_class[c]) for c in classes]
+    prop_by_class: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for item in extra_positives or []:
+        cat = item["category"]
+        if cat in classes:
+            prop_by_class[cat].append({**item, "is_proposal": True})
+
+    counts = [len(gt_by_class[c]) + len(prop_by_class[c]) for c in classes]
     if not counts or min(counts) == 0:
-        raise ValueError(f"Cannot balance classes; empty class found: { {c: len(by_class[c]) for c in classes} }")
+        raise ValueError(
+            f"Cannot balance classes; empty class found: { {c: len(gt_by_class[c]) for c in classes} }"
+        )
 
     selected: list[dict[str, Any]] = []
     for idx, cls_name in enumerate(sorted(classes)):
-        pool = list(by_class[cls_name])
         rng = random.Random(seed + idx + 1)
-        rng.shuffle(pool)
+        gt_pool = list(gt_by_class[cls_name])
+        prop_pool = list(prop_by_class[cls_name])
+        rng.shuffle(gt_pool)
+        rng.shuffle(prop_pool)
 
-        original_count = min(len(pool), max_per_class)
-        for item in pool[:original_count]:
+        if prop_pool:
+            prop_quota = min(len(prop_pool), max_per_class // 4)
+            gt_quota = min(len(gt_pool), max_per_class - prop_quota)
+            chosen = gt_pool[:gt_quota] + prop_pool[:prop_quota]
+            remaining = max_per_class - len(chosen)
+            if remaining > 0:
+                backfill = gt_pool[gt_quota:] + prop_pool[prop_quota:]
+                chosen.extend(backfill[:remaining])
+        else:
+            chosen = gt_pool[:max_per_class]
+
+        for item in chosen:
             selected.append({**item, "hflip": False})
-        if allow_hflip_augment:
-            for item in pool[: max(0, max_per_class - original_count)]:
+        if allow_hflip_augment and len(chosen) < max_per_class:
+            needed = max_per_class - len(chosen)
+            for item in chosen[:needed]:
                 selected.append({**item, "hflip": True})
 
     return selected, max_per_class
 
 
-def _process_negative_image(task: tuple[dict[str, Any], dict[str, Any]]) -> list[dict[str, Any]]:
-    """Create background crops from the same Selective Search distribution as inference."""
+def _process_proposal_image(
+    task: tuple[dict[str, Any], dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Extract proposal-aligned background crops and optional IoU>=0.65 proposal positives."""
     rec, params = task
     img = cv2.imread(rec["image_path"])
     if img is None:
-        return []
+        return [], []
 
-    gt_boxes = [(b["x1"], b["y1"], b["x2"], b["y2"]) for b in rec["boxes"]]
+    gt_items = [
+        (b["category"], (b["x1"], b["y1"], b["x2"], b["y2"]))
+        for b in rec["boxes"]
+    ]
     rng = random.Random(f"{params['seed']}:{rec['image_name']}")
-    img_h, img_w = img.shape[:2]
-    scale = float(params["downscale"])
-    small = cv2.resize(img, (round(img_w * scale), round(img_h * scale)), interpolation=cv2.INTER_AREA)
-    proposals = extract_selective_search_proposals(
-        small,
-        mode=params["mode"],
-        max_proposals=params["candidate_count"],
-        min_width=max(1, round(params["min_prop_w"] * scale)),
-        min_height=max(1, round(params["min_prop_h"] * scale)),
+    proposals = selective_search(
+        img,
+        params["cfg"],
+        max_proposals_override=params["candidate_count"],
     )
-    candidates: list[tuple[tuple[int, int, int, int], float]] = []
-    for x1, y1, x2, y2 in proposals:
-        box = (round(x1 / scale), round(y1 / scale), min(img_w, round(x2 / scale)), min(img_h, round(y2 / scale)))
-        max_iou = max((compute_iou(box, gt) for gt in gt_boxes), default=0.0)
-        if max_iou < params["negative_iou_max"]:
-            candidates.append((box, max_iou))
-    rng.shuffle(candidates)
-    chosen = candidates[: params["neg_per_image"]]
+
+    neg_candidates: list[tuple[tuple[int, int, int, int], float]] = []
+    pos_candidates: list[dict[str, Any]] = []
+    pos_iou_min = float(params["positive_proposal_iou_min"])
+    neg_iou_max = float(params["negative_iou_max"])
+    include_pos = bool(params["include_proposal_positives"])
+    target_classes = set(params["classes"])
+
+    for box in proposals:
+        best_iou = 0.0
+        best_cat = ""
+        for cat, gt_box in gt_items:
+            iou = compute_iou(box, gt_box)
+            if iou > best_iou:
+                best_iou = iou
+                best_cat = cat
+        if best_iou < neg_iou_max:
+            neg_candidates.append((box, best_iou))
+        elif include_pos and best_iou >= pos_iou_min and best_cat in target_classes:
+            pos_candidates.append(
+                {
+                    "category": best_cat,
+                    "image_name": rec["image_name"],
+                    "image_path": rec["image_path"],
+                    "x1": box[0],
+                    "y1": box[1],
+                    "x2": box[2],
+                    "y2": box[3],
+                    "max_iou": round(best_iou, 4),
+                }
+            )
+
+    rng.shuffle(neg_candidates)
+    chosen = neg_candidates[: params["neg_per_image"]]
 
     out_dir = Path(params["neg_dir"])
-    rows: list[dict[str, Any]] = []
+    neg_rows: list[dict[str, Any]] = []
     stem = Path(rec["image_name"]).stem
     for idx, (box, max_iou) in enumerate(chosen):
-        crop = crop_and_resize(img, box, params["resize_w"], params["resize_h"], horizontal_flip=False)
+        crop = crop_and_resize(
+            img,
+            box,
+            params["resize_w"],
+            params["resize_h"],
+            horizontal_flip=False,
+            context_padding=params["context_padding"],
+        )
         crop_path = out_dir / f"{stem}_neg_{idx:02d}.png"
         cv2.imwrite(str(crop_path), crop)
-        rows.append(
+        neg_rows.append(
             {
                 "sample_id": f"{stem}_neg_{idx:02d}",
                 "split": "train",
@@ -206,7 +222,7 @@ def _process_negative_image(task: tuple[dict[str, Any], dict[str, Any]]) -> list
             }
         )
 
-    return rows
+    return neg_rows, pos_candidates
 
 
 def save_region_proposal_visualization(
@@ -287,7 +303,6 @@ def build_training_data(
     ds = cfg["dataset"]
     feat = cfg["features"]
     tr = cfg["training"]
-    inf = cfg["inference"]
 
     ann_path = interim_dir / "train_annotations.json"
     if not ann_path.is_file():
@@ -300,6 +315,7 @@ def build_training_data(
     classes = list(ds["classes"])
     resize_w = int(feat["resize_width"])
     resize_h = int(feat["resize_height"])
+    context_padding = float(feat.get("context_padding", 0.0))
 
     crops_root = interim_dir / "crops"
     pos_root = crops_root / "positives"
@@ -310,9 +326,54 @@ def build_training_data(
     for cls_name in classes:
         (pos_root / cls_name).mkdir(parents=True, exist_ok=True)
 
-    # 1. Class-balanced positive crops
+    # 1. Run Selective Search on training images to collect negatives and optional proposal-jittered positives.
+    include_proposal_positives = bool(tr.get("include_proposal_positives", False))
+    prop_params = {
+        "cfg": cfg,
+        "classes": classes,
+        "negative_iou_max": float(tr["negative_iou_max"]),
+        "include_proposal_positives": include_proposal_positives,
+        "positive_proposal_iou_min": float(tr.get("positive_proposal_iou_min", 0.65)),
+        "neg_per_image": int(tr["proposal_negative_crops_per_image"]),
+        "candidate_count": int(tr["proposal_negative_candidates_per_image"]),
+        "resize_w": resize_w,
+        "resize_h": resize_h,
+        "context_padding": context_padding,
+        "neg_dir": neg_root.as_posix(),
+        "seed": seed,
+    }
+    max_workers = workers or max(1, (os.cpu_count() or 2) - 2)
+    neg_rows: list[dict[str, Any]] = []
+    proposal_positives: list[dict[str, Any]] = []
+
+    negative_source_count = min(len(train_records), int(tr["proposal_negative_source_images"]))
+    negative_sources = list(train_records)
+    random.Random(seed).shuffle(negative_sources)
+    negative_sources = negative_sources[:negative_source_count]
+    with ProcessPoolExecutor(max_workers=max_workers) as pool:
+        futures = [pool.submit(_process_proposal_image, (rec, prop_params)) for rec in negative_sources]
+        for fut in tqdm(as_completed(futures), total=len(futures), desc="Selective Search proposals", unit="image", file=sys.stdout, dynamic_ncols=True):
+            n_rows, p_cands = fut.result()
+            neg_rows.extend(n_rows)
+            if p_cands:
+                proposal_positives.extend(p_cands)
+
+    neg_rows.sort(key=lambda r: r["sample_id"])
+    rng = random.Random(seed)
+    max_background = int(tr["max_background_samples"])
+    if len(neg_rows) > max_background:
+        neg_rows = rng.sample(neg_rows, max_background)
+        neg_rows.sort(key=lambda r: r["sample_id"])
+
+    # 2. Class-balanced positive crops (GT + optional proposal-jittered positives + optional hflip).
+    allow_hflip = bool(tr.get("allow_hflip_augment", True))
     pos_specs, target_per_class = sample_balanced_positives(
-        train_records, classes=classes, seed=seed, max_per_class=int(tr["max_positive_per_class"]), allow_hflip_augment=False
+        train_records,
+        classes=classes,
+        seed=seed,
+        max_per_class=int(tr["max_positive_per_class"]),
+        allow_hflip_augment=allow_hflip,
+        extra_positives=proposal_positives if include_proposal_positives else None,
     )
     specs_by_img: dict[str, list[tuple[int, dict[str, Any]]]] = defaultdict(list)
     for idx, spec in enumerate(pos_specs):
@@ -321,6 +382,7 @@ def build_training_data(
     pos_rows: list[dict[str, Any]] = []
     pos_class_counts: Counter[str] = Counter()
     pos_hflip_counts: Counter[str] = Counter()
+    pos_proposal_counts: Counter[str] = Counter()
 
     for img_path, indexed_specs in tqdm(specs_by_img.items(), desc="Saving positive crops", unit="image", file=sys.stdout, dynamic_ncols=True):
         img = cv2.imread(img_path)
@@ -333,6 +395,7 @@ def build_training_data(
                 target_width=resize_w,
                 target_height=resize_h,
                 horizontal_flip=spec["hflip"],
+                context_padding=context_padding,
             )
             sample_id = f"{Path(spec['image_name']).stem}_{spec['category']}_{idx:04d}"
             crop_path = pos_root / spec["category"] / f"{sample_id}.png"
@@ -341,6 +404,8 @@ def build_training_data(
             pos_class_counts[spec["category"]] += 1
             if spec["hflip"]:
                 pos_hflip_counts[spec["category"]] += 1
+            if spec.get("is_proposal"):
+                pos_proposal_counts[spec["category"]] += 1
 
             pos_rows.append(
                 {
@@ -355,44 +420,12 @@ def build_training_data(
                     "y1": spec["y1"],
                     "x2": spec["x2"],
                     "y2": spec["y2"],
-                    "max_iou": 1.0,
+                    "max_iou": spec.get("max_iou", 1.0),
                     "hflip": int(spec["hflip"]),
                     "seed": seed,
                 }
             )
 
-    # 2. Proposal-aligned negative crops via Selective Search (parallelized across CPU cores).
-    neg_params = {
-        "min_prop_w": int(inf["min_proposal_width"]),
-        "min_prop_h": int(inf["min_proposal_height"]),
-        "negative_iou_max": float(tr["negative_iou_max"]),
-        "neg_per_image": int(tr["proposal_negative_crops_per_image"]),
-        "candidate_count": int(tr["proposal_negative_candidates_per_image"]),
-        "downscale": float(inf["downscale"]),
-        "mode": str(inf["selective_search_mode"]),
-        "resize_w": resize_w,
-        "resize_h": resize_h,
-        "neg_dir": neg_root.as_posix(),
-        "seed": seed,
-    }
-    max_workers = workers or max(1, (os.cpu_count() or 2) - 2)
-    neg_rows: list[dict[str, Any]] = []
-
-    negative_source_count = min(len(train_records), int(tr["proposal_negative_source_images"]))
-    negative_sources = list(train_records)
-    random.Random(seed).shuffle(negative_sources)
-    negative_sources = negative_sources[:negative_source_count]
-    with ProcessPoolExecutor(max_workers=max_workers) as pool:
-        futures = [pool.submit(_process_negative_image, (rec, neg_params)) for rec in negative_sources]
-        for fut in tqdm(as_completed(futures), total=len(futures), desc="Selective Search negatives", unit="image", file=sys.stdout, dynamic_ncols=True):
-            neg_rows.extend(fut.result())
-
-    neg_rows.sort(key=lambda r: r["sample_id"])
-    rng = random.Random(seed)
-    max_background = int(tr["max_background_samples"])
-    if len(neg_rows) > max_background:
-        neg_rows = rng.sample(neg_rows, max_background)
-        neg_rows.sort(key=lambda r: r["sample_id"])
     all_rows = pos_rows + neg_rows
 
     samples_csv = interim_dir / "training_samples.csv"
@@ -426,15 +459,19 @@ def build_training_data(
     stats = {
         "train_images": len(train_records),
         "crop_size": [resize_w, resize_h],
+        "context_padding": context_padding,
+        "allow_hflip_augment": allow_hflip,
+        "include_proposal_positives": include_proposal_positives,
         "target_positives_per_class": target_per_class,
         "total_positives": total_pos,
         "positives_per_class": dict(sorted(pos_class_counts.items())),
         "hflip_augmented_per_class": dict(sorted(pos_hflip_counts.items())),
+        "proposal_positives_per_class": dict(sorted(pos_proposal_counts.items())),
         "total_negatives": total_neg,
         "proposal_negative_source_images": negative_source_count,
         "neg_to_pos_ratio": round(total_neg / total_pos, 2) if total_pos > 0 else 0.0,
         "negative_sampling": "Selective Search proposals with IoU below the configured maximum",
-        "negative_iou_max": neg_params["negative_iou_max"],
+        "negative_iou_max": prop_params["negative_iou_max"],
         "seed": seed,
         "elapsed_seconds": elapsed,
     }

@@ -15,7 +15,7 @@ from src.experiment_log import append_experiment_records
 from src.make_manifest import load_config, run_make_manifest
 from src.predict import predict_manifest
 from src.summarize_results import summarize
-from src.tune_inference import tune_and_write_predictions
+from src.tune_inference import filter_predictions, tune_and_write_predictions
 from src.train_svm import train_all
 from src.visualize_detections import visualize
 
@@ -97,7 +97,14 @@ def run(config: Path, run_test: bool = False, download: bool = False, from_stage
                 variant,
             )
             metric_path = reports / f"validation_{variant}_metrics.json"
-            result[variant] = evaluate(config, validation, final_prediction_path, metric_path, figures)
+            result[variant] = evaluate(
+                config,
+                validation,
+                final_prediction_path,
+                metric_path,
+                figures,
+                candidate_predictions=prediction_path,
+            )
             result[variant]["confidence_thresholds"] = thresholds
             metric_path.write_text(json.dumps(result[variant], indent=2), encoding="utf-8")
             metric_paths.append(metric_path)
@@ -119,12 +126,22 @@ def run(config: Path, run_test: bool = False, download: bool = False, from_stage
     # 8. Final test is deliberately optional and should run only after validation decisions are fixed.
     if run_test and from_stage <= 8:
         test = interim / "test_annotations.json"
+        test_candidates = outputs / "test_hog_lbp_candidates.json"
         test_prediction = outputs / "test_hog_lbp.json"
         def run_final_test() -> dict[str, Any]:
             threshold_data = json.loads((reports / "validation_thresholds.json").read_text(encoding="utf-8"))
             thresholds = threshold_data["hog_lbp"]["thresholds"]
-            prediction = predict_manifest(config, models / "linear_svm_hog_lbp.joblib", test, test_prediction, thresholds)
-            metrics = evaluate(config, test, test_prediction, reports / "test_hog_lbp_metrics.json", figures)
+            prediction = predict_manifest(config, models / "linear_svm_hog_lbp.joblib", test, test_candidates)
+            filtered = filter_predictions(json.loads(test_candidates.read_text(encoding="utf-8")), thresholds)
+            test_prediction.write_text(json.dumps(filtered, indent=2), encoding="utf-8")
+            metrics = evaluate(
+                config,
+                test,
+                test_prediction,
+                reports / "test_hog_lbp_metrics.json",
+                figures,
+                candidate_predictions=test_candidates,
+            )
             metrics["confidence_thresholds"] = thresholds
             (reports / "test_hog_lbp_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
             visualizations = visualize(test, test_prediction, figures / "detections_test_hog_lbp")
